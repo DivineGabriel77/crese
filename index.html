@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#7048f5">
+  <title>Crese — Create Anything Visual</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-icon">C</span> crese</a>
+    <nav>
+      <a href="#create">Create</a>
+      <a href="#features">Features</a>
+      <button id="projectsBtn" class="nav-button">My creations</button>
+    </nav>
+    <div class="user-avatar">G</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-tag"><span></span> YOUR INSTANT CREATIVE SPACE</div>
+      <h1>Imagine it.<br><span>Crese creates it.</span></h1>
+      <p>Describe the visual you want. Get a beautiful design in moments. Need a change? Just tell us.</p>
+      <a href="#create" class="hero-link">Start creating <span>↓</span></a>
+      <div class="hero-decoration">
+        <div class="floating-card fc-one">✳<br><b>MAKE<br>IT BOLD.</b></div>
+        <div class="floating-card fc-two"><span>YOUR IDEA</span><strong>YOUR<br>DESIGN.</strong></div>
+        <div class="floating-circle"></div>
+      </div>
+    </section>
+
+    <section class="create-section" id="create">
+      <div class="section-kicker">THE CRESE GENERATOR</div>
+      <h2>What are we creating today?</h2>
+      <p class="section-subtitle">Tell Crese what you have in mind. Be as detailed as you like.</p>
+
+      <div class="generator-card">
+        <div class="generator-top">
+          <div class="generator-heading">
+            <span class="sparkle">✦</span>
+            <div><strong>Your creative brief</strong><small>One description is all you need.</small></div>
+          </div>
+          <span class="private-label">YOUR IDEA, YOUR DESIGN</span>
+        </div>
+
+        <label for="designType">WHAT DO YOU WANT TO CREATE?</label>
+        <select id="designType">
+          <option value="YouTube thumbnail">YouTube thumbnail</option>
+          <option value="Social media graphic">Social media graphic</option>
+          <option value="Business flyer">Business flyer</option>
+          <option value="Event poster">Event poster</option>
+          <option value="Business advertisement">Business advertisement</option>
+          <option value="Logo concept">Logo concept</option>
+          <option value="Business card">Business card</option>
+          <option value="Podcast cover">Podcast cover</option>
+          <option value="Instagram story">Instagram story</option>
+          <option value="Website banner">Website banner</option>
+          <option value="Product advertisement">Product advertisement</option>
+          <option value="Book cover">Book cover</option>
+          <option value="Custom graphic design">Something else</option>
+        </select>
+
+        <label for="prompt">DESCRIBE THE DESIGN YOU WANT</label>
+        <textarea id="prompt" rows="5" maxlength="2000"
+          placeholder="Example: Create a premium YouTube thumbnail about the rise of Cristiano Ronaldo. Use a dramatic football stadium background, powerful lighting, bold white and gold typography, and a professional cinematic composition."></textarea>
+
+        <div class="prompt-footer">
+          <span>✦ Be specific about colours, text, images and style.</span>
+          <span id="charCount">0 / 2000</span>
+        </div>
+
+        <div class="settings-row">
+          <div class="setting">
+            <label for="aspectRatio">DESIGN SIZE</label>
+            <select id="aspectRatio">
+              <option value="landscape">Landscape · 16:9</option>
+              <option value="square">Square · 1:1</option>
+              <option value="portrait">Portrait · 9:16</option>
+            </select>
+          </div>
+          <div class="setting">
+            <label for="quality">OUTPUT QUALITY</label>
+            <select id="quality">
+              <option value="medium">Standard</option>
+              <option value="high">High quality</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="generate-button" id="generateBtn">
+          <span>✦</span> Generate my design <span class="button-arrow">→</span>
+        </button>
+        <p class="secure-note">Your design is generated from your description. Generation may take a little time.</p>
+      </div>
+    </section>
+
+    <section class="result-section hidden" id="resultSection">
+      <div class="result-heading">
+        <div><div class="section-kicker">YOUR CREATION</div><h2>Here is your design.</h2></div>
+        <span class="result-status" id="resultStatus">Ready</span>
+      </div>
+
+      <div class="result-card">
+        <div class="image-container" id="imageContainer">
+          <div class="loading-state hidden" id="loadingState">
+            <div class="loader"></div>
+            <strong id="loadingTitle">Creating your design...</strong>
+            <p id="loadingText">Turning your idea into a visual.</p>
+          </div>
+          <img id="resultImage" alt="Your generated design" class="hidden">
+        </div>
+
+        <div class="result-actions" id="resultActions">
+          <button class="download-button" id="downloadBtn">↓ Download design</button>
+          <button class="secondary-button" id="newDesignBtn">＋ New design</button>
+        </div>
+
+        <div class="correction-box" id="correctionBox">
+          <div class="correction-title"><span>✦</span><div><strong>Want something changed?</strong><small>Just describe what you would like corrected.</small></div></div>
+          <textarea id="correctionPrompt" rows="3" maxlength="1000" placeholder="Example: Make the background darker, change the headline to gold and make the main subject larger."></textarea>
+          <button id="correctBtn" class="correct-button">Apply my corrections →</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="features-section" id="features">
+      <div class="section-kicker">CREATIVE FREEDOM</div>
+      <h2>Everything starts with an idea.</h2>
+      <div class="feature-grid">
+        <article><span>✦</span><h3>Describe it</h3><p>Write what you want in everyday language. No complicated design skills required.</p></article>
+        <article><span>⚡</span><h3>Generate it</h3><p>Turn your description into a visual design using the connected generation service.</p></article>
+        <article><span>↻</span><h3>Improve it</h3><p>Request changes naturally until the result is closer to your vision.</p></article>
+        <article><span>↓</span><h3>Download it</h3><p>Save your finished visual and use it wherever you need it.</p></article>
+      </div>
+    </section>
+
+    <section class="projects-section hidden" id="projectsSection">
+      <div class="section-kicker">YOUR WORKSPACE</div>
+      <h2>My creations</h2>
+      <p class="section-subtitle">Designs you've generated in this browser.</p>
+      <div id="projectsGrid" class="projects-grid"></div>
+    </section>
+  </main>
+
+  <footer><a class="brand" href="#"><span class="brand-icon">C</span> crese</a><span>Ideas deserve beautiful visuals.</span><span>© 2026 Crese</span></footer>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -202,7 +202,7 @@
       </h1>
 
       <p>
-        Describe the visual you want. Get a beautiful design in moments.
+        Describe the visual you want. Crese composes it in your browser.
         Need a change? Just tell us.
       </p>
 
@@ -301,8 +301,7 @@
         </button>
 
         <p class="secure-note">
-          Your design is generated from your description.
-          Generation may take a little time.
+          Crese renders designs directly in your browser. No image-generation API is required.
         </p>
       </div>
     </section>
@@ -377,7 +376,7 @@
         <article>
           <span>⚡</span>
           <h3>Generate it</h3>
-          <p>Turn your description into a visual design using the connected generation service.</p>
+          <p>Compose a visual design directly in your browser with Crese’s design engine.</p>
         </article>
 
         <article>
@@ -398,7 +397,7 @@
       <div class="section-kicker">YOUR WORKSPACE</div>
       <h2>My creations</h2>
       <p class="section-subtitle">
-        Designs you've generated in this browser.
+        Your recent designs, saved in this browser and synced to your Crese data service when available.
       </p>
       <div id="projectsGrid" class="projects-grid"></div>
     </section>
@@ -415,9 +414,9 @@
 
   <div class="toast" id="toast"></div>
 
-  <!-- KEEP YOUR EXISTING BACKEND CONNECTION -->
+  <!-- CRESE API CONNECTION -->
   <script>
-    window.CRESE_API_URL = "https://crese.onrender.com";
+    window.CRESE_API_URL = "https://crese.onrender.com"; // Change only if your API has a different public URL.
 
     // Show splash briefly, then reveal the app.
     (function () {

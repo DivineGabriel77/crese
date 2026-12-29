@@ -37,8 +37,8 @@ function readLocalCreations() {
 }
 
 
-const FONT_DISPLAY = '"Space Grotesk", Arial, Helvetica, sans-serif';
-const FONT_BODY = '"DM Sans", Arial, Helvetica, sans-serif';
+const FONT_DISPLAY = 'Arial, Helvetica, sans-serif';
+const FONT_BODY = 'Arial, Helvetica, sans-serif';
 
 const PALETTES = [
   { name:"Obsidian Gold", bg:"#101014", surface:"#202027", accent:"#e8bd68", text:"#fffaf0", muted:"#c6bda9" },
@@ -173,70 +173,57 @@ function detectDesignType(type, prompt) {
   return "poster";
 }
 
-function writeGraphicCopy(prompt, type, family) {
-  const text = String(prompt || '').replace(/\s+/g, ' ').trim();
-  const lower = text.toLowerCase();
-  const quoted = text.match(/["“]([^"”]+)["”]/);
-  const explicitLines = String(prompt || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
-  const suppliedHeadline = quoted ? quoted[1] : (explicitLines.length > 1 ? explicitLines[0] : '');
+function extractContent(prompt, type) {
+  const clean = prompt
+    .replace(/^(please\s+)?(make|create|design|generate)\s+(me\s+)?/i, "")
+    .trim();
 
-  const industries = [
-    { re:/cupcake|cake|bakery|pastry|dessert/, name:'cupcake', headline:'AMAZING CUPCAKES', subtitle:'Freshly baked. Beautifully made. Delicious in every bite.', body:'We make and sell delicious cupcakes for everyday treats and special moments.', cta:'ORDER YOURS TODAY' },
-    { re:/restaurant|food|meal|catering|grill|chops/, name:'food', headline:'GOOD FOOD. GREAT MOMENTS.', subtitle:'Fresh flavour. Beautifully served.', body:'Enjoy delicious meals prepared with care for your everyday cravings and special occasions.', cta:'PLACE YOUR ORDER' },
-    { re:/fashion|clothing|boutique|dress|outfit/, name:'fashion', headline:'STYLE THAT SPEAKS', subtitle:'Look good. Feel confident. Be unforgettable.', body:'Discover beautiful pieces selected to help you express your personal style.', cta:'SHOP THE COLLECTION' },
-    { re:/hair|wig|barber|salon|braid/, name:'beauty', headline:'YOUR BEAUTY, YOUR STATEMENT', subtitle:'The perfect look starts with the right touch.', body:'Get a polished look with services designed to help you feel your best.', cta:'BOOK AN APPOINTMENT' },
-    { re:/skincare|skin care|makeup|cosmetic|beauty/, name:'beauty', headline:'GLOW WITH CONFIDENCE', subtitle:'A little care. A beautiful difference.', body:'Explore beauty essentials and services made to complement your routine.', cta:'GET IN TOUCH' },
-    { re:/church|worship|gospel|ministry|prayer/, name:'church', headline:'A MOMENT IN HIS PRESENCE', subtitle:'Come expectant. Leave encouraged.', body:'Join us for a time of worship, prayer, fellowship and the Word.', cta:'YOU ARE INVITED' },
-    { re:/wedding|marriage|bridal/, name:'wedding', headline:'A BEAUTIFUL BEGINNING', subtitle:'Two hearts. One beautiful journey.', body:'Celebrate love, joy and the beginning of a lifetime together.', cta:'SAVE THE DATE' },
-    { re:/birthday/, name:'birthday', headline:'A DAY WORTH CELEBRATING', subtitle:'A beautiful day. A lifetime of memories.', body:'Join us as we celebrate another wonderful year of life.', cta:'YOU ARE INVITED' },
-    { re:/phone|computer|tech|technology|electronics|gadget/, name:'tech', headline:'SMARTER CHOICES START HERE', subtitle:'Technology made simple.', body:'Explore quality devices and everyday tech essentials.', cta:'ENQUIRE TODAY' },
-    { re:/real estate|property|house|apartment|land/, name:'property', headline:'FIND A PLACE TO CALL HOME', subtitle:'Your next chapter starts here.', body:'Explore property options and get in touch to learn more.', cta:'ENQUIRE NOW' }
-  ];
-  const industry = industries.find(x => x.re.test(lower));
+  const quoted = clean.match(/["“]([^"”]+)["”]/);
+  let headline = quoted ? quoted[1] : "";
 
-  let headline = suppliedHeadline;
-  if (!headline && industry) headline = industry.headline;
+  const lines = clean.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (!headline && lines.length > 1) headline = lines[0];
+
   if (!headline) {
-    const subject = text.replace(/^(please\s+)?(make|create|design|generate)\s+(me\s+)?/i, '')
-      .replace(/\b(we make and sell|we sell|we offer|we provide|i sell|i offer|business|advertisement|advert|flyer|poster|design|graphic|for my|for our)\b/ig, ' ')
-      .replace(/[,.!?;]+/g, ' ').replace(/\s+/g, ' ').trim();
-    headline = subject.split(' ').filter(Boolean).slice(0, 5).join(' ') || 'MAKE IT MEMORABLE';
-    headline = headline.replace(/\b\w/g, c => c.toUpperCase());
+    let words = clean
+      .replace(/[.!?]/g, "")
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const ignored = new Set([
+      "a", "an", "the", "for", "with", "and", "that", "this",
+      "professional", "beautiful", "modern", "design", "poster",
+      "flyer", "graphic", "create", "make", "featuring", "using",
+      "please", "designing", "colourful", "colorful"
+    ]);
+
+    words = words.filter(word => !ignored.has(word.toLowerCase()));
+    headline = words.slice(0, 7).join(" ");
   }
 
-  // Preserve a user's explicitly supplied sentence as the body where possible,
-  // while improving the hierarchy and adding a relevant headline and CTA.
-  const sentence = text.match(/(?:we\s+(?:make|sell|create|offer|provide|serve)[^.!?]*|i\s+(?:make|sell|create|offer|provide)[^.!?]*|[^.!?]{18,}(?:cupcakes|cakes|products|services|meals|clothes|wigs|designs)[^.!?]*)/i);
-  let body = industry ? industry.body : (sentence ? sentence[0].trim() : 'Thoughtfully made to bring your idea to life.');
-  if (industry && sentence && sentence[0].length > 24) body = sentence[0].trim().replace(/^we make and sell tasty/i, 'We make and sell delicious');
-  if (/church|programme|program|service/.test(String(type).toLowerCase())) body = 'Join us for a meaningful time of worship, prayer, fellowship and inspiration.';
-  if (explicitLines.length > 1 && !sentence) body = explicitLines.slice(1).join(' ');
+  const typeLabel = String(type || "Graphic Design")
+    .replace(/[-_]/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase());
 
-  let subtitle = industry ? industry.subtitle : 'Made with care. Designed to stand out.';
-  const subtitleMatch = text.match(/(?:subtitle|tagline|slogan)\s*[:=]\s*["“]?(.+?)["”]?(?:$|\s+description)/i);
-  if (subtitleMatch) subtitle = subtitleMatch[1].trim();
-  let cta = industry ? industry.cta : (family === 'church' ? 'YOU ARE INVITED' : 'GET IN TOUCH');
-  const ctaMatch = text.match(/(?:call to action|cta|button text)\s*[:=]\s*["“]?(.+?)["”]?$/i);
-  if (ctaMatch) cta = ctaMatch[1].trim().toUpperCase();
+  const descriptionMatch = clean.match(
+    /(?:subtitle|tagline|description|message|slogan)\s*[:=]\s*["“]?(.+?)["”]?\s*$/i
+  );
 
-  return { headline, subtitle, body: String(body).slice(0, 220), cta: String(cta).slice(0, 32).toUpperCase() };
-}
+  const forMatch = clean.match(/\bfor\s+(.+?)(?:[.!?]|$)/i);
 
-function extractContent(prompt, type) {
-  const family = detectDesignType(type, prompt);
-  const copy = writeGraphicCopy(prompt, type, family);
-  const clean = String(prompt || '').replace(/\n/g, ' ');
-  const typeLabel = String(type || 'Graphic Design').replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  let subtitle = descriptionMatch
+    ? descriptionMatch[1]
+    : (forMatch ? `Created for ${forMatch[1].trim()}` : "");
+
   const dateMatch = clean.match(/\b(?:date|on)\s*[:=]?\s*(\d{1,2}[\s/-]+\w+[\s/-]*\d{0,4})/i);
-  const contactMatch = clean.match(/(?:call|contact|phone|tel|whatsapp)\s*[:=]?\s*([+\d][\d+()\-\s]{6,})/i);
+  const contactMatch = clean.match(/(?:call|contact|phone|tel)\s*[:=]?\s*([\d+()\-\s]{7,})/i);
+
   return {
-    headline: String(copy.headline || typeLabel).toUpperCase().slice(0, 100),
-    subtitle: String(copy.subtitle || 'MAKE YOUR NEXT MOMENT COUNT.').slice(0, 140),
-    body: copy.body,
-    cta: copy.cta,
+    headline: (headline || typeLabel).toUpperCase().slice(0, 100),
+    subtitle: String(subtitle || "MAKE YOUR NEXT MOMENT COUNT.").slice(0, 140),
     category: typeLabel.toUpperCase(),
-    date: dateMatch ? dateMatch[1] : '',
-    contact: contactMatch ? contactMatch[1].trim() : ''
+    date: dateMatch ? dateMatch[1] : "",
+    contact: contactMatch ? contactMatch[1].trim() : ""
   };
 }
 
@@ -412,21 +399,6 @@ function drawTopLabel(ctx, text, x, y, p, size) {
   ctx.restore();
 }
 
-function drawMarketingCTA(ctx, text, x, y, maxWidth, p, size) {
-  if (!text) return;
-  ctx.save();
-  const fontSize = Math.max(18, size);
-  ctx.font = `800 ${fontSize}px ${FONT_BODY}`;
-  const label = String(text).toUpperCase();
-  const width = Math.min(maxWidth, ctx.measureText(label).width + fontSize * 2.2);
-  const height = fontSize * 2.35;
-  roundRect(ctx, x, y, width, height, height * .35, p.accent);
-  ctx.fillStyle = p.bg;
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + fontSize * 1.1, y + height / 2);
-  ctx.restore();
-}
-
 function drawFooter(ctx, w, h, margin, p, content, size) {
   const y = h - margin * 0.72;
 
@@ -486,15 +458,17 @@ function drawPosterLayout(ctx, w, h, d) {
   const descriptionY = titleY + titleLines.length * titleLineHeight + side * 0.035;
   const desc = d.description || content.subtitle;
 
-  const afterSubtitle = drawWrapped(
-    ctx, desc, margin, descriptionY,
+  drawWrapped(
+    ctx,
+    desc,
+    margin,
+    descriptionY,
     compact ? titleWidth : titleWidth * 0.85,
-    side * 0.026, p.muted, 400, 3
+    side * 0.026,
+    p.muted,
+    400,
+    3
   );
-  if (content.body) drawWrapped(ctx, content.body, margin, afterSubtitle + side * .012,
-    compact ? titleWidth : titleWidth * .78, side * .021, p.text, 500, 2);
-  if (content.cta && !content.contact) drawMarketingCTA(ctx, content.cta, margin, h * .78,
-    w * .48, p, side * .018);
 
   if (content.contact) {
     roundRect(ctx, margin, h * 0.79, w * 0.42, side * 0.065, side * 0.018, p.accent);
@@ -671,8 +645,7 @@ function drawFlyerLayout(ctx,w,h,d) {
     titleLines.forEach((t,i)=>ctx.fillText(t,m,m*.95+i*side*.105));
     const titleBottom=m*.95+titleLines.length*side*.105;
     line(ctx,m,titleBottom+side*.025,w*.55,titleBottom+side*.025,accent,Math.max(3,side*.006));
-    const subtitleBottom = d.description ? drawWrapped(ctx,d.description,m,titleBottom+side*.045,w*.84,side*.024,ink,500,2) : titleBottom;
-    if(d.content.body) drawWrapped(ctx,d.content.body,m,subtitleBottom+side*.012,w*.84,side*.019,ink,500,2);
+    if(d.description) drawWrapped(ctx,d.description,m,titleBottom+side*.055,w*.84,side*.027,ink,500,3);
 
     // Right/central image block with multiple real product photos.
     const gridY=h*.37, gridH=h*.43, gridX=w*.47, gridW=w*.47;
@@ -694,8 +667,8 @@ function drawFlyerLayout(ctx,w,h,d) {
 
     const infoY=h*.83;
     roundRect(ctx,m,infoY,w*.88,h*.115,side*.025,accent);
-    ctx.fillStyle="#fff";ctx.font=`800 ${side*.027}px ${FONT_BODY}`;ctx.textBaseline="top";
-    ctx.fillText(d.content.cta || "ORDER TODAY",m+side*.025,infoY+side*.022);
+    ctx.fillStyle="#fff";ctx.font=`700 ${side*.027}px Arial`;ctx.textBaseline="top";
+    ctx.fillText("CONTACT & ORDER",m+side*.025,infoY+side*.025);
     if(d.content.contact) drawWrapped(ctx,d.content.contact,m+side*.025,infoY+side*.065,w*.80,side*.022,"#fff",600,2);
     ctx.fillStyle=ink;ctx.font=`600 ${side*.021}px Arial`;
     ctx.fillText(d.content.date||"AVAILABLE NOW",m,h*.97);
@@ -707,10 +680,8 @@ function drawFlyerLayout(ctx,w,h,d) {
     const titleSize=fitText(ctx,title,leftW-m,side*.105,side*.05);
     ctx.font=`700 ${titleSize}px Georgia, 'Times New Roman', serif`;
     wrapLines(ctx,title,leftW-m,4).forEach((t,i)=>ctx.fillText(t,m,top+side*.07+i*titleSize*1.04));
-    const subBottom = drawWrapped(ctx,d.description||"",m,h*.52,leftW-m,side*.024,ink,500,3);
-    if(d.content.body) drawWrapped(ctx,d.content.body,m,subBottom+side*.012,leftW-m,side*.020,ink,500,3);
+    drawWrapped(ctx,d.description||"",m,h*.52,leftW-m,side*.027,ink,500,4);
     if(d.content.contact) drawWrapped(ctx,d.content.contact,m,h*.79,leftW-m,side*.024,accent,700,2);
-    else drawMarketingCTA(ctx,d.content.cta,m,h*.82,leftW-m, {...p,accent,bg},side*.017);
     if(hasPhotos){
       const gap=side*.018, cols=2, rows=Math.min(3,Math.ceil(d.uploadedImages.length/2));
       const cw=(rightW-gap)/2, ch=(h*.76-gap*(rows-1))/rows;
@@ -739,7 +710,6 @@ function drawStoryLayout(ctx,w,h,d) {
   ctx.font=`700 ${size}px Georgia, 'Times New Roman', serif`;ctx.fillStyle="#241b20";ctx.textBaseline="top";
   wrapLines(ctx,title,w-m*3,3).forEach((t,i)=>ctx.fillText(t,m*1.5,h*.73+i*size*1.02));
   drawWrapped(ctx,d.description||"",m*1.5,h*.88,w-m*3,h*.020,"#685b60",500,2);
-  if(d.content.cta) drawMarketingCTA(ctx,d.content.cta,m*1.5,h*.94,w-m*3,p,Math.min(w,h)*.016);
 }
 
 function drawChurchProgramLayout(ctx,w,h,d) {
@@ -766,9 +736,8 @@ function drawChurchProgramLayout(ctx,w,h,d) {
   ctx.font=`700 ${titleSize}px Georgia, 'Times New Roman', serif`;ctx.fillStyle="#34251e";ctx.textBaseline="top";
   wrapLines(ctx,title,w-m*3,3).forEach((t,i)=>ctx.fillText(t,w/2,titleY+i*titleSize*1.02));
   line(ctx,w*.25,h*.62,w*.75,h*.62,accent,Math.max(3,h*.004));
-  drawWrapped(ctx,d.description||"WORSHIP • PRAISE • FELLOWSHIP",w*.18,h*.68,w*.64,Math.min(w,h)*.023,"#5b4b3e",500,2);
-  if(d.content.body) drawWrapped(ctx,d.content.body,w*.18,h*.76,w*.64,Math.min(w,h)*.019,"#5b4b3e",500,2);
-  if(d.content.date) drawWrapped(ctx,d.content.date,w*.18,h*.86,w*.64,Math.min(w,h)*.021,accent,700,1);
+  drawWrapped(ctx,d.description||"WORSHIP • PRAISE • FELLOWSHIP",w*.18,h*.68,w*.64,Math.min(w,h)*.025,"#5b4b3e",500,3);
+  if(d.content.date) drawWrapped(ctx,d.content.date,w*.18,h*.82,w*.64,Math.min(w,h)*.024,accent,700,1);
   if(d.content.contact) drawWrapped(ctx,d.content.contact,w*.18,h*.88,w*.64,Math.min(w,h)*.020,"#5b4b3e",500,2);
   ctx.textAlign="left";
 }
@@ -900,13 +869,13 @@ function applyCorrection(design, instruction) {
   return design;
 }
 
-// Free image sourcing: Pixabay + Openverse through the Crese backend.
+// Free image sourcing: Openverse only, through the Crese backend.
 // Provider credentials stay on the server. Images are returned as temporary data URLs
 // so the browser can draw them into Canvas without cross-origin tainting.
 function getVisualSearchQuery(prompt) {
   let q = String(prompt || "").toLowerCase();
   q = q.replace(/https?:\/\/\S+/g, " ");
-  q = q.replace(/\b(please|make|create|design|put|place|add|include|show|use|with|into|inside|in|on|the|a|an|for|my|our|your|background|image|images|photo|photos|picture|pictures|graphic|flyer|poster|story|advertisement|ad|beautiful|professional|nice|fine|want|wants|i|me|there|here|and|of|to|business|we|sell|tasty|delicious|amazing|company|brand)\b/g, " ");
+  q = q.replace(/\b(please|make|create|design|put|place|add|include|show|use|with|into|inside|in|on|the|a|an|for|my|our|your|background|image|images|photo|photos|picture|pictures|graphic|flyer|poster|story|advertisement|ad|beautiful|professional|nice|fine|want|wants|i|me|there|here|and|of|to)\b/g, " ");
   q = q.replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
   return q.split(" ").filter(Boolean).slice(0, 8).join(" ").slice(0, 90);
 }
@@ -959,7 +928,7 @@ function showImageCredits() {
   }
   host.classList.remove("hidden");
   const heading = document.createElement("strong");
-  heading.textContent = "Image sources and credits — Pixabay & Openverse";
+  heading.textContent = "Image sources and credits — Openverse";
   host.appendChild(heading);
   fetchedImageCredits.forEach(item => {
     const line = document.createElement("div");
@@ -982,76 +951,94 @@ function showImageCredits() {
     host.appendChild(line);
   });
   const note = document.createElement("small");
-  note.textContent = "Openverse images can have different Creative Commons or public-domain terms. Check each image's licence and attribution requirements before publishing. Pixabay images are provided under the Pixabay Content License.";
+  note.textContent = "Openverse images have different Creative Commons or public-domain terms. Check each image's licence and attribution requirements before publishing.";
   host.appendChild(note);
 }
 
-let generationToken = 0;
-
 async function generateDesign() {
   if (isWorking) return;
-  const prompt = $('prompt')?.value.trim() || '';
+
+  const prompt = $("prompt")?.value.trim() || "";
+
   if (prompt.length < 8) {
-    notify('Please describe the design you want.');
-    $('prompt')?.focus();
+    notify("Please describe the design you want.");
+    $("prompt")?.focus();
     return;
   }
 
-  const token = ++generationToken;
   currentPrompt = prompt;
-  currentType = $('designType')?.value || 'Graphic Design';
-  currentRatio = $('aspectRatio')?.value || 'landscape';
-  if (['Instagram story','Church programme','Wedding invitation','Birthday invitation'].includes(currentType) && currentRatio === 'landscape') {
-    currentRatio = 'portrait';
-    if ($('aspectRatio')) $('aspectRatio').value = 'portrait';
+  currentType = $("designType")?.value || "Graphic Design";
+  currentRatio = $("aspectRatio")?.value || "landscape";
+  if (["Instagram story"].includes(currentType)) currentRatio = "portrait";
+  if (["Business flyer", "Church programme", "Church event flyer", "Wedding invitation", "Birthday invitation", "Restaurant menu", "Price list", "Certificate"].includes(currentType) && currentRatio === "landscape") currentRatio = "portrait";
+  if (["Instagram story", "Church programme", "Wedding invitation", "Birthday invitation"].includes(currentType) && currentRatio === "landscape") {
+    currentRatio = "portrait";
+    if ($("aspectRatio")) $("aspectRatio").value = "portrait";
   }
-  const quality = $('quality')?.value || 'high';
-  showResult();
-  $('resultActions')?.classList.add('hidden');
-  $('correctionBox')?.classList.add('hidden');
-  $('resultStatus').textContent = 'Creating';
-  setLoading(true, 'Composing your design...');
 
-  // Compose immediately in the browser. Remote image search is deliberately
-  // moved off the critical path so a slow image provider cannot hold up creation.
+  const quality = $("quality")?.value || "high";
+
+  showResult();
+  $("resultActions")?.classList.add("hidden");
+  $("correctionBox")?.classList.add("hidden");
+  $("resultStatus").textContent = "Creating";
+
+  setLoading(true, userUploadedDesignImages.length ? "Composing your design..." : "Searching Openverse for matching images...");
+
+  // Yield once so the loading indicator appears.
+  await new Promise(resolve => requestAnimationFrame(resolve));
+
+  const start = performance.now();
+
   try {
     uploadedDesignImages = [...userUploadedDesignImages];
     fetchedImageCredits = [];
-    currentDesign = makeDesign(prompt, currentType, currentRatio, quality);
+    if (uploadedDesignImages.length < 6) {
+      try {
+        const freeImages = await fetchFreeVisuals(prompt, 6 - uploadedDesignImages.length);
+        uploadedDesignImages = [...uploadedDesignImages, ...freeImages].slice(0, 6);
+      } catch (imageError) {
+        console.warn("Openverse image search unavailable:", imageError);
+      }
+    }
+    currentDesign = makeDesign(
+      prompt,
+      currentType,
+      currentRatio,
+      quality
+    );
+
     currentImage = renderDesign(currentDesign);
     currentDesignId = currentDesign.id;
-    $('resultImage').src = currentImage;
-    $('resultImage').classList.remove('hidden');
-    $('loadingState')?.classList.add('hidden');
-    $('resultActions')?.classList.remove('hidden');
-    $('correctionBox')?.classList.remove('hidden');
-    $('resultStatus').textContent = 'Ready';
-    showImageCredits();
-    saveCreation({id:currentDesignId,image:currentImage,prompt:currentPrompt,type:currentType,ratio:currentRatio,design:currentDesign,created:new Date().toISOString()});
-    notify('Your design is ready.');
-  } catch (error) {
-    console.error('Crese rendering error:', error);
-    $('resultStatus').textContent = 'Failed';
-    notify(error.message || 'Could not create this design.');
-    setLoading(false);
-    return;
-  }
-  setLoading(false);
 
-  // Upgrade the first preview with relevant free photography when it arrives.
-  // This never blocks editing or downloading the instantly rendered design.
-  if (uploadedDesignImages.length < 6 && API_URL) {
-    fetchFreeVisuals(prompt, 6 - uploadedDesignImages.length).then(images => {
-      if (!images.length || token !== generationToken || !currentDesign) return;
-      uploadedDesignImages = [...userUploadedDesignImages, ...images].slice(0,6);
-      currentDesign.uploadedImages = uploadedDesignImages;
-      currentImage = renderDesign(currentDesign);
-      currentDesignId = currentDesign.id;
-      $('resultImage').src = currentImage;
-      $('resultStatus').textContent = 'Photo enhanced';
-      showImageCredits();
-      saveCreation({id:currentDesignId,image:currentImage,prompt:currentPrompt,type:currentType,ratio:currentRatio,design:currentDesign,created:new Date().toISOString()});
-    }).catch(error => console.warn('Background image search unavailable:', error));
+    $("resultImage").src = currentImage;
+    $("resultImage").classList.remove("hidden");
+    $("loadingState")?.classList.add("hidden");
+    $("resultActions")?.classList.remove("hidden");
+    $("correctionBox")?.classList.remove("hidden");
+    $("resultStatus").textContent = "Ready";
+    showImageCredits();
+
+    saveCreation({
+      id: currentDesignId,
+      image: currentImage,
+      prompt: currentPrompt,
+      type: currentType,
+      ratio: currentRatio,
+      design: currentDesign,
+      created: new Date().toISOString()
+    });
+
+    const elapsed = Math.round(performance.now() - start);
+    console.log(`Crese rendered design in ${elapsed}ms`);
+
+    notify("Your design is ready!");
+  } catch (error) {
+    console.error("Crese rendering error:", error);
+    $("resultStatus").textContent = "Failed";
+    notify(error.message || "Could not create this design.");
+  } finally {
+    setLoading(false);
   }
 }
 
@@ -1318,5 +1305,5 @@ $("designImages")?.addEventListener("change", async event => {
       item.append(thumb, name); preview.appendChild(item);
     }
   }
-  notify(`${userUploadedDesignImages.length} uploaded image${userUploadedDesignImages.length===1?"":"s"} ready. Crese can also search Pixabay and Openverse automatically.`);
+  notify(`${userUploadedDesignImages.length} uploaded image${userUploadedDesignImages.length===1?"":"s"} ready. Crese can also search Openverse automatically.`);
 });

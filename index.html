@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -247,18 +246,26 @@
         <label for="designType">WHAT DO YOU WANT TO CREATE?</label>
 
         <select id="designType">
-          <option value="YouTube thumbnail">YouTube thumbnail</option>
-          <option value="Social media graphic">Social media graphic</option>
           <option value="Business flyer">Business flyer</option>
-          <option value="Event poster">Event poster</option>
-          <option value="Business advertisement">Business advertisement</option>
-          <option value="Logo concept">Logo concept</option>
-          <option value="Business card">Business card</option>
-          <option value="Podcast cover">Podcast cover</option>
           <option value="Instagram story">Instagram story</option>
-          <option value="Website banner">Website banner</option>
+          <option value="Church programme">Church programme</option>
+          <option value="YouTube thumbnail">YouTube thumbnail</option>
+          <option value="Business advertisement">Business advertisement</option>
+          <option value="Event poster">Event poster</option>
+          <option value="Wedding invitation">Wedding invitation</option>
+          <option value="Birthday invitation">Birthday invitation</option>
+          <option value="Church event flyer">Church event flyer</option>
+          <option value="Restaurant menu">Restaurant menu</option>
           <option value="Product advertisement">Product advertisement</option>
+          <option value="Business card">Business card</option>
+          <option value="Logo concept">Logo concept</option>
+          <option value="Instagram carousel">Instagram carousel cover</option>
+          <option value="Facebook cover">Facebook cover</option>
+          <option value="Podcast cover">Podcast cover</option>
           <option value="Book cover">Book cover</option>
+          <option value="Website banner">Website banner</option>
+          <option value="Price list">Price list</option>
+          <option value="Certificate">Certificate</option>
           <option value="Custom graphic design">Something else</option>
         </select>
 
@@ -274,6 +281,17 @@
         <div class="prompt-footer">
           <span>✦ Be specific about colours, text, images and style.</span>
           <span id="charCount">0 / 2000</span>
+        </div>
+
+        <div class="image-upload-area">
+          <input id="designImages" type="file" accept="image/*" multiple hidden>
+          <label class="image-upload-trigger" for="designImages">
+            <span class="upload-plus">＋</span>
+            <span class="upload-copy"><strong>Enter images here</strong><small>Add photos, logos or reference images</small></span>
+            <span class="upload-browse">Choose images</span>
+          </label>
+          <div id="imagePreviewList" class="image-preview-list" aria-live="polite"></div>
+          <small class="upload-hint">PNG, JPG or WEBP · Add up to 6 images; the first is used as the main visual.</small>
         </div>
 
         <div class="settings-row">

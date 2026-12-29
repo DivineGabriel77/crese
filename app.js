@@ -1,8 +1,11 @@
 
-/* CRESE — PROGRAMMATIC GRAPHIC DESIGN MAKER
-   No AI models. No image-generation API.
-   All visual rendering happens locally in the browser.
-*/
+/* =========================================================
+   CRESE — PROFESSIONAL GRAPHIC DESIGN MAKER
+   Pure JavaScript + Canvas. No AI. No image-generation API.
+   Local rendering, multiple art-directed design systems.
+   ========================================================= */
+
+"use strict";
 
 let currentImage = null;
 let currentDesignId = null;
@@ -14,13 +17,42 @@ let isWorking = false;
 
 const $ = id => document.getElementById(id);
 
+const FONT_DISPLAY = 'Arial, Helvetica, sans-serif';
+const FONT_BODY = 'Arial, Helvetica, sans-serif';
+
+const PALETTES = [
+  { name:"Obsidian Gold", bg:"#101014", surface:"#202027", accent:"#e8bd68", text:"#fffaf0", muted:"#c6bda9" },
+  { name:"Editorial Cream", bg:"#f4efe6", surface:"#e9dfd1", accent:"#a83e32", text:"#241d1a", muted:"#74645b" },
+  { name:"Ocean Blue", bg:"#092638", surface:"#123e56", accent:"#70d8e8", text:"#f5fbff", muted:"#b8d0db" },
+  { name:"Forest", bg:"#102b20", surface:"#1c4533", accent:"#d2d99a", text:"#f8f8eb", muted:"#c1d0bd" },
+  { name:"Royal Purple", bg:"#211332", surface:"#39224e", accent:"#d5a8ff", text:"#fff8ff", muted:"#d3c1df" },
+  { name:"Modern White", bg:"#f5f6fa", surface:"#ffffff", accent:"#5546cf", text:"#18182a", muted:"#66677a" },
+  { name:"Electric", bg:"#101014", surface:"#27272d", accent:"#d8fa42", text:"#ffffff", muted:"#c5c5c5" },
+  { name:"Rose", bg:"#351b28", surface:"#542b3d", accent:"#ffb6c9", text:"#fff8fa", muted:"#e5c5d0" },
+  { name:"Terracotta", bg:"#e9d4c0", surface:"#d8b69b", accent:"#7f3528", text:"#2d1c17", muted:"#715347" },
+  { name:"Corporate", bg:"#edf2f7", surface:"#ffffff", accent:"#1764a5", text:"#17283b", muted:"#63768b" }
+];
+
+const DESIGN_TYPES = {
+  thumbnail: ["thumbnail", "youtube", "video cover"],
+  flyer: ["flyer", "business flyer", "promotional flyer"],
+  poster: ["poster", "event poster", "advert"],
+  social: ["instagram", "social media", "facebook", "social graphic"],
+  story: ["story", "reel cover", "vertical story"],
+  logo: ["logo", "brand mark"],
+  business: ["business card", "contact card"],
+  banner: ["banner", "header", "website banner"],
+  cover: ["book cover", "podcast cover", "album cover"],
+  product: ["product ad", "product advertisement", "product promo"]
+};
+
 function notify(message) {
   const toast = $("toast");
   if (!toast) return;
   toast.textContent = message;
   toast.classList.add("show");
   clearTimeout(notify.timer);
-  notify.timer = setTimeout(() => toast.classList.remove("show"), 3000);
+  notify.timer = setTimeout(() => toast.classList.remove("show"), 3200);
 }
 
 function setLoading(active, title = "Creating your design...") {
@@ -34,7 +66,7 @@ function setLoading(active, title = "Creating your design...") {
 
 function showResult() {
   $("resultSection")?.classList.remove("hidden");
-  $("resultSection")?.scrollIntoView({ behavior: "smooth" });
+  $("resultSection")?.scrollIntoView({ behavior:"smooth" });
 }
 
 $("prompt")?.addEventListener("input", () => {
@@ -43,48 +75,21 @@ $("prompt")?.addEventListener("input", () => {
   }
 });
 
-const palettes = [
-  { bg: "#111827", panel: "#1f2937", accent: "#c7a4ff", text: "#ffffff", muted: "#cbd5e1" },
-  { bg: "#f5eee5", panel: "#ffffff", accent: "#a33d2d", text: "#201a17", muted: "#74665e" },
-  { bg: "#071d2b", panel: "#10374a", accent: "#e6bd68", text: "#ffffff", muted: "#c8d7df" },
-  { bg: "#f1e9dc", panel: "#e3d4bd", accent: "#244b3c", text: "#172a22", muted: "#68766b" },
-  { bg: "#24152f", panel: "#382044", accent: "#ff9b75", text: "#fff8f2", muted: "#dfc8e8" },
-  { bg: "#f3f4f6", panel: "#ffffff", accent: "#5145cd", text: "#17172b", muted: "#66677a" },
-  { bg: "#101010", panel: "#292929", accent: "#f4cf42", text: "#ffffff", muted: "#c7c7c7" }
-];
+function getDimensions(ratio, quality) {
+  let w = 1600, h = 1000;
+  const r = String(ratio || "").toLowerCase();
 
-function choosePalette(prompt, type) {
-  const p = prompt.toLowerCase();
-
-  if (/gold|luxury|premium|jewel|fashion|elegant/.test(p)) return palettes[6];
-  if (/green|nature|organic|eco|garden/.test(p)) return palettes[3];
-  if (/blue|tech|digital|finance|bank|corporate/.test(p)) return palettes[2];
-  if (/pink|beauty|salon|makeup|wedding/.test(p)) return palettes[4];
-  if (/white|minimal|clean|simple/.test(p)) return palettes[5];
-  if (/food|restaurant|cake|bake|coffee/.test(p)) return palettes[1];
-
-  const seed = [...(prompt + type)].reduce((n, c) => n + c.charCodeAt(0), 0);
-  return palettes[seed % palettes.length];
-}
-
-function dimensions(ratio, quality) {
-  let w = 1600, h = 900;
-
-  if (ratio === "portrait") {
-    w = 1080; h = 1350;
-  } else if (ratio === "square") {
+  if (["portrait", "4:5", "4/5"].includes(r)) {
+    w = 1200; h = 1500;
+  } else if (["square", "1:1", "1/1"].includes(r)) {
     w = 1200; h = 1200;
-  } else if (ratio === "story" || ratio === "9:16") {
+  } else if (["story", "9:16", "9/16"].includes(r)) {
     w = 1080; h = 1920;
-  } else if (ratio === "4:5") {
-    w = 1080; h = 1350;
-  } else if (ratio === "1:1") {
-    w = 1200; h = 1200;
-  } else if (ratio === "16:9") {
+  } else if (["16:9", "landscape"].includes(r)) {
     w = 1600; h = 900;
   }
 
-  if (quality === "standard") {
+  if (String(quality).toLowerCase() === "standard") {
     w = Math.round(w * 0.75);
     h = Math.round(h * 0.75);
   }
@@ -92,240 +97,575 @@ function dimensions(ratio, quality) {
   return { w, h };
 }
 
+function hashString(value) {
+  let hash = 2166136261;
+  for (let i = 0; i < value.length; i++) {
+    hash ^= value.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function choosePalette(prompt) {
+  const p = prompt.toLowerCase();
+
+  const rules = [
+    [/luxury|premium|gold|jewelry|jewellery|exclusive/, 0],
+    [/restaurant|food|cake|coffee|bakery|fashion|editorial/, 1],
+    [/ocean|travel|technology|tech|finance|digital|bank/, 2],
+    [/nature|organic|eco|garden|agriculture|health/, 3],
+    [/beauty|salon|makeup|wedding|creative|music/, 7],
+    [/minimal|clean|white|modern|professional/, 5],
+    [/energy|gaming|sports|fitness|bold|streetwear/, 6],
+    [/corporate|company|consulting|office|business/, 9],
+    [/art|culture|book|literature/, 8]
+  ];
+
+  for (const [pattern, index] of rules) {
+    if (pattern.test(p)) return { ...PALETTES[index] };
+  }
+
+  return { ...PALETTES[hashString(prompt) % PALETTES.length] };
+}
+
+function detectDesignType(type, prompt) {
+  const combined = `${type} ${prompt}`.toLowerCase();
+
+  for (const [name, keywords] of Object.entries(DESIGN_TYPES)) {
+    if (keywords.some(word => combined.includes(word))) return name;
+  }
+
+  return "poster";
+}
+
 function extractContent(prompt, type) {
-  const cleaned = prompt
+  const clean = prompt
     .replace(/^(please\s+)?(make|create|design|generate)\s+(me\s+)?/i, "")
     .trim();
 
-  const quoted = cleaned.match(/["“]([^"”]+)["”]/);
+  const quoted = clean.match(/["“]([^"”]+)["”]/);
   let headline = quoted ? quoted[1] : "";
 
+  const lines = clean.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (!headline && lines.length > 1) headline = lines[0];
+
   if (!headline) {
-    const parts = cleaned
-      .replace(/[.!?]+/g, "")
+    let words = clean
+      .replace(/[.!?]/g, "")
       .split(/\s+/)
       .filter(Boolean);
 
-    const stop = new Set([
+    const ignored = new Set([
       "a", "an", "the", "for", "with", "and", "that", "this",
       "professional", "beautiful", "modern", "design", "poster",
-      "flyer", "graphic", "make", "create", "featuring"
+      "flyer", "graphic", "create", "make", "featuring", "using",
+      "please", "designing", "colourful", "colorful"
     ]);
 
-    const useful = parts.filter(word => !stop.has(word.toLowerCase()));
-    headline = useful.slice(0, 7).join(" ");
+    words = words.filter(word => !ignored.has(word.toLowerCase()));
+    headline = words.slice(0, 7).join(" ");
   }
-
-  headline = headline || type || "YOUR BIG IDEA";
-  headline = headline.toUpperCase();
 
   const typeLabel = String(type || "Graphic Design")
     .replace(/[-_]/g, " ")
     .replace(/\b\w/g, c => c.toUpperCase());
 
-  let subline = "";
-  const forMatch = cleaned.match(/\bfor\s+(.+?)(?:[.!?]|$)/i);
-  if (forMatch) subline = forMatch[1].trim();
+  const descriptionMatch = clean.match(
+    /(?:subtitle|tagline|description|message|slogan)\s*[:=]\s*["“]?(.+?)["”]?\s*$/i
+  );
+
+  const forMatch = clean.match(/\bfor\s+(.+?)(?:[.!?]|$)/i);
+
+  let subtitle = descriptionMatch
+    ? descriptionMatch[1]
+    : (forMatch ? `Created for ${forMatch[1].trim()}` : "");
+
+  const dateMatch = clean.match(/\b(?:date|on)\s*[:=]?\s*(\d{1,2}[\s/-]+\w+[\s/-]*\d{0,4})/i);
+  const contactMatch = clean.match(/(?:call|contact|phone|tel)\s*[:=]?\s*([\d+()\-\s]{7,})/i);
 
   return {
-    headline: headline.slice(0, 90),
-    subline: subline.slice(0, 100),
-    label: typeLabel
+    headline: (headline || typeLabel).toUpperCase().slice(0, 100),
+    subtitle: String(subtitle || "MAKE YOUR NEXT MOMENT COUNT.").slice(0, 140),
+    category: typeLabel.toUpperCase(),
+    date: dateMatch ? dateMatch[1] : "",
+    contact: contactMatch ? contactMatch[1].trim() : ""
   };
 }
 
-function roundedRect(ctx, x, y, w, h, r, fill) {
+function roundRect(ctx, x, y, w, h, radius, fill) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  ctx.roundRect(x, y, w, h, radius);
   ctx.fillStyle = fill;
   ctx.fill();
 }
 
-function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 5) {
-  const words = String(text).split(/\s+/);
-  let line = "";
-  let lines = 0;
-
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-
-    if (ctx.measureText(test).width > maxWidth && line) {
-      ctx.fillText(line, x, y);
-      y += lineHeight;
-      line = word;
-      lines++;
-      if (lines >= maxLines) return y;
-    } else {
-      line = test;
-    }
-  }
-
-  if (line && lines < maxLines) {
-    ctx.fillText(line, x, y);
-    y += lineHeight;
-  }
-
-  return y;
+function line(ctx, x1, y1, x2, y2, color, width = 2) {
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
 }
 
-function drawDecoration(ctx, w, h, palette, style) {
+function circle(ctx, x, y, radius, color, alpha = 1) {
   ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
 
-  if (style === 0) {
-    ctx.globalAlpha = 0.13;
-    ctx.fillStyle = palette.accent;
-    ctx.beginPath();
-    ctx.arc(w * 0.86, h * 0.22, h * 0.22, 0, Math.PI * 2);
-    ctx.fill();
+function fitText(ctx, text, maxWidth, initialSize, minSize = 24) {
+  let size = initialSize;
+  while (size > minSize) {
+    ctx.font = `900 ${size}px ${FONT_DISPLAY}`;
+    if (ctx.measureText(text).width <= maxWidth) break;
+    size -= 2;
+  }
+  return size;
+}
 
-    ctx.globalAlpha = 0.08;
-    ctx.beginPath();
-    ctx.arc(w * 0.78, h * 0.35, h * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (style === 1) {
-    ctx.strokeStyle = palette.accent;
-    ctx.globalAlpha = 0.18;
-    ctx.lineWidth = Math.max(2, w * 0.002);
+function wrapLines(ctx, text, maxWidth, maxLines = 5) {
+  const words = String(text).split(/\s+/);
+  const lines = [];
+  let current = "";
 
-    for (let i = 0; i < 12; i++) {
-      ctx.beginPath();
-      ctx.moveTo(w * 0.65 + i * 24, 0);
-      ctx.lineTo(w * 0.65 + i * 24, h);
-      ctx.stroke();
-    }
-  } else {
-    ctx.fillStyle = palette.accent;
-    ctx.globalAlpha = 0.1;
-
-    for (let i = 0; i < 8; i++) {
-      roundedRect(
-        ctx,
-        w * 0.68 + (i % 2) * 40,
-        h * 0.12 + i * h * 0.09,
-        w * 0.22,
-        h * 0.035,
-        18,
-        palette.accent
-      );
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+      if (lines.length >= maxLines) break;
+    } else {
+      current = test;
     }
   }
+
+  if (current && lines.length < maxLines) lines.push(current);
+  return lines;
+}
+
+function drawWrapped(ctx, text, x, y, maxWidth, fontSize, color, weight = 400, maxLines = 4) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = `${weight} ${fontSize}px ${FONT_BODY}`;
+  ctx.textBaseline = "top";
+
+  const lines = wrapLines(ctx, text, maxWidth, maxLines);
+  lines.forEach((item, i) => {
+    ctx.fillText(item, x, y + i * fontSize * 1.45);
+  });
+
+  ctx.restore();
+  return y + lines.length * fontSize * 1.45;
+}
+
+function drawBackground(ctx, w, h, p, seed) {
+  const gradient = ctx.createLinearGradient(0, 0, w, h);
+  gradient.addColorStop(0, p.bg);
+  gradient.addColorStop(1, p.surface);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle light and depth.
+  const glow = ctx.createRadialGradient(
+    w * 0.78, h * 0.2, 0,
+    w * 0.78, h * 0.2, Math.max(w, h) * 0.7
+  );
+  glow.addColorStop(0, p.accent + "25");
+  glow.addColorStop(1, p.bg + "00");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Fine geometric texture.
+  ctx.save();
+  ctx.globalAlpha = 0.055;
+  ctx.strokeStyle = p.text;
+  ctx.lineWidth = 1;
+
+  const spacing = Math.max(36, Math.round(Math.min(w, h) * 0.055));
+  for (let x = 0; x < w; x += spacing) {
+    line(ctx, x, 0, x, h, p.text, 1);
+  }
+  for (let y = 0; y < h; y += spacing) {
+    line(ctx, 0, y, w, y, p.text, 1);
+  }
+  ctx.restore();
+}
+
+function drawSunburst(ctx, x, y, radius, color, alpha = 0.16) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(2, radius * 0.009);
+
+  for (let i = 0; i < 36; i++) {
+    const angle = (Math.PI * 2 * i) / 36;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * radius * 0.55, Math.sin(angle) * radius * 0.55);
+    ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawAbstractArt(ctx, w, h, p, seed, variant) {
+  const side = Math.min(w, h);
+  const x = w * 0.78;
+  const y = h * 0.45;
+
+  if (variant === "thumbnail") {
+    // Bold thumbnail visual.
+    circle(ctx, x, y, side * 0.30, p.accent, 0.17);
+    circle(ctx, x, y, side * 0.22, p.accent, 0.22);
+    circle(ctx, x, y, side * 0.11, p.accent, 0.35);
+    drawSunburst(ctx, x, y, side * 0.34, p.accent, 0.18);
+    return;
+  }
+
+  // Layered abstract art with deliberate asymmetry.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((seed % 25) * Math.PI / 180);
+
+  roundRect(
+    ctx,
+    -side * 0.13,
+    -side * 0.23,
+    side * 0.27,
+    side * 0.47,
+    side * 0.07,
+    p.accent + "30"
+  );
+
+  circle(ctx, side * 0.05, -side * 0.12, side * 0.15, p.accent, 0.26);
+  circle(ctx, -side * 0.08, side * 0.12, side * 0.095, p.text, 0.12);
+
+  ctx.strokeStyle = p.accent;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = Math.max(3, side * 0.006);
+  ctx.beginPath();
+  ctx.arc(0, 0, side * 0.25, Math.PI * 0.1, Math.PI * 1.35);
+  ctx.stroke();
 
   ctx.restore();
 }
 
-function renderDesign(design) {
-  const canvas = document.createElement("canvas");
-  const { w, h } = dimensions(design.ratio, design.quality);
-  canvas.width = w;
-  canvas.height = h;
-
-  const ctx = canvas.getContext("2d");
-  const p = design.palette;
-  const scale = Math.min(w, h);
-  const margin = Math.round(scale * 0.075);
-
-  // Background
-  const gradient = ctx.createLinearGradient(0, 0, w, h);
-  gradient.addColorStop(0, p.bg);
-  gradient.addColorStop(1, p.panel);
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, w, h);
-
-  drawDecoration(ctx, w, h, p, design.style);
-
-  // Layout panel
-  if (design.style === 1) {
-    ctx.fillStyle = p.panel;
-    ctx.fillRect(0, 0, w * 0.37, h);
-  } else if (design.style === 2) {
-    roundedRect(ctx, margin, margin, w - margin * 2, h - margin * 2,
-      Math.round(scale * 0.025), p.panel);
-  }
-
-  const left = design.style === 1 ? margin : margin;
-  const maxWidth = w - margin * 2;
-
-  // Small category label
+function drawTopLabel(ctx, text, x, y, p, size) {
+  ctx.save();
+  ctx.font = `700 ${size}px ${FONT_BODY}`;
   ctx.fillStyle = p.accent;
-  ctx.font = `700 ${Math.round(scale * 0.022)}px Arial, sans-serif`;
-  ctx.letterSpacing = `${Math.round(scale * 0.003)}px`;
-  ctx.fillText(design.content.label.toUpperCase(), left, h * 0.19);
+  ctx.textBaseline = "middle";
+  ctx.fillText(text.toUpperCase(), x, y);
+  ctx.restore();
+}
 
-  // Accent line
-  ctx.fillStyle = p.accent;
-  roundedRect(ctx, left, h * 0.225, scale * 0.11, Math.max(5, scale * 0.008),
-    8, p.accent);
+function drawFooter(ctx, w, h, margin, p, content, size) {
+  const y = h - margin * 0.72;
 
-  // Main headline
-  const title = design.headline || design.content.headline;
-  const titleSize = Math.round(scale * (title.length > 34 ? 0.075 : title.length > 20 ? 0.095 : 0.12));
+  line(ctx, margin, y - size * 1.1, w - margin, y - size * 1.1, p.text + "35", 2);
 
-  ctx.fillStyle = p.text;
-  ctx.font = `900 ${titleSize}px Arial, Helvetica, sans-serif`;
-  ctx.textBaseline = "alphabetic";
-
-  const titleY = design.style === 2 ? h * 0.47 : h * 0.43;
-  const titleWidth = design.style === 1 ? w * 0.28 : maxWidth * 0.88;
-
-  const titleEndY = wrapText(
-    ctx,
-    title,
-    left,
-    titleY,
-    titleWidth,
-    titleSize * 1.08,
-    5
-  );
-
-  // Supporting text
-  const description = design.description ||
-    design.content.subline ||
-    "MAKE YOUR MOMENT MATTER.";
-
+  ctx.font = `700 ${Math.round(size * 0.75)}px ${FONT_BODY}`;
   ctx.fillStyle = p.muted;
-  ctx.font = `400 ${Math.round(scale * 0.027)}px Arial, sans-serif`;
-  wrapText(
+  ctx.textBaseline = "middle";
+  ctx.fillText(content.category, margin, y);
+
+  if (content.date) {
+    ctx.textAlign = "right";
+    ctx.fillStyle = p.accent;
+    ctx.fillText(content.date.toUpperCase(), w - margin, y);
+    ctx.textAlign = "left";
+  }
+}
+
+function drawPosterLayout(ctx, w, h, d) {
+  const p = d.palette;
+  const margin = Math.round(Math.min(w, h) * 0.075);
+  const side = Math.min(w, h);
+  const content = d.content;
+  const isPortrait = h > w;
+  const isSquare = Math.abs(w - h) < 10;
+
+  drawBackground(ctx, w, h, p, d.seed);
+  drawAbstractArt(ctx, w, h, p, d.seed, d.family);
+
+  const compact = isPortrait || isSquare;
+  const labelSize = Math.round(side * 0.022);
+  const titleWidth = compact ? w - margin * 2 : w * 0.62;
+  const title = d.headline || content.headline;
+
+  drawTopLabel(ctx, content.category, margin, margin * 1.12, p, labelSize);
+
+  roundRect(ctx, margin, margin * 1.55, side * 0.095, side * 0.009, 8, p.accent);
+
+  const maxTitleSize = compact ? side * 0.105 : side * 0.125;
+  const titleSize = fitText(ctx, title, titleWidth, maxTitleSize, side * 0.052);
+
+  ctx.save();
+  ctx.font = `900 ${titleSize}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = p.text;
+  ctx.textBaseline = "top";
+
+  const titleLines = wrapLines(ctx, title, titleWidth, 5);
+  const titleY = compact ? h * 0.31 : h * 0.32;
+  const titleLineHeight = titleSize * 1.04;
+
+  titleLines.forEach((text, i) => {
+    ctx.fillText(text, margin, titleY + i * titleLineHeight);
+  });
+
+  ctx.restore();
+
+  const descriptionY = titleY + titleLines.length * titleLineHeight + side * 0.035;
+  const desc = d.description || content.subtitle;
+
+  drawWrapped(
     ctx,
-    description,
-    left,
-    Math.max(titleEndY + scale * 0.035, h * 0.63),
-    titleWidth * 0.9,
-    scale * 0.04,
+    desc,
+    margin,
+    descriptionY,
+    compact ? titleWidth : titleWidth * 0.85,
+    side * 0.026,
+    p.muted,
+    400,
     3
   );
 
-  // Footer label
-  ctx.fillStyle = p.accent;
-  ctx.font = `700 ${Math.round(scale * 0.019)}px Arial, sans-serif`;
-  ctx.fillText("CREATED WITH CRESE", left, h - margin * 0.62);
+  if (content.contact) {
+    roundRect(ctx, margin, h * 0.79, w * 0.42, side * 0.065, side * 0.018, p.accent);
+    ctx.fillStyle = p.bg;
+    ctx.font = `700 ${side * 0.021}px ${FONT_BODY}`;
+    ctx.textBaseline = "middle";
+    ctx.fillText(content.contact, margin + side * 0.025, h * 0.79 + side * 0.032);
+  }
 
-  // Decorative corner mark
+  drawFooter(ctx, w, h, margin, p, content, side * 0.022);
+}
+
+function drawThumbnailLayout(ctx, w, h, d) {
+  const p = d.palette;
+  const margin = Math.round(Math.min(w, h) * 0.065);
+  const title = d.headline || d.content.headline;
+
+  drawBackground(ctx, w, h, p, d.seed);
+  drawAbstractArt(ctx, w, h, p, d.seed, "thumbnail");
+
+  // High-contrast title block.
+  roundRect(ctx, margin, margin, w * 0.59, h - margin * 2, 24, p.bg + "d9");
+
+  drawTopLabel(ctx, "FEATURED", margin * 1.35, margin * 1.45, p, h * 0.038);
+
+  const size = fitText(ctx, title, w * 0.49, h * 0.19, h * 0.075);
+  ctx.font = `900 ${size}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = p.text;
+  ctx.textBaseline = "top";
+
+  const lines = wrapLines(ctx, title, w * 0.49, 4);
+  lines.forEach((t, i) => ctx.fillText(t, margin * 1.3, h * 0.31 + i * size * 1.08));
+
+  roundRect(ctx, margin * 1.3, h * 0.79, w * 0.22, h * 0.065, 12, p.accent);
+  ctx.fillStyle = p.bg;
+  ctx.font = `900 ${h * 0.026}px ${FONT_BODY}`;
+  ctx.textBaseline = "middle";
+  ctx.fillText("WATCH NOW", margin * 1.55, h * 0.822);
+}
+
+function drawBusinessCard(ctx, w, h, d) {
+  const p = d.palette;
+  const margin = Math.round(Math.min(w, h) * 0.09);
+
+  drawBackground(ctx, w, h, p, d.seed);
+
+  ctx.fillStyle = p.accent;
+  ctx.fillRect(0, 0, w * 0.12, h);
+
+  circle(ctx, w * 0.83, h * 0.23, Math.min(w, h) * 0.21, p.accent, 0.15);
+
+  const name = d.headline || d.content.headline;
+  const size = fitText(ctx, name, w * 0.66, h * 0.12, h * 0.055);
+
+  ctx.font = `900 ${size}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = p.text;
+  ctx.textBaseline = "top";
+
+  const lines = wrapLines(ctx, name, w * 0.66, 3);
+  lines.forEach((t, i) => ctx.fillText(t, w * 0.19, h * 0.33 + i * size * 1.1));
+
+  drawWrapped(ctx, d.description || "YOUR BRAND. YOUR IDENTITY.", w * 0.19, h * 0.69, w * 0.65, h * 0.032, p.muted);
+
+  ctx.font = `700 ${h * 0.025}px ${FONT_BODY}`;
+  ctx.fillStyle = p.accent;
+  ctx.fillText("CRESE", w * 0.19, h * 0.88);
+}
+
+function drawLogoConcept(ctx, w, h, d) {
+  const p = d.palette;
+  const size = Math.min(w, h);
+  const cx = w / 2;
+  const cy = h * 0.43;
+  const radius = size * 0.17;
+
+  drawBackground(ctx, w, h, p, d.seed);
+
+  circle(ctx, cx, cy, radius * 1.35, p.accent, 0.12);
+  circle(ctx, cx, cy, radius, p.accent, 1);
+  circle(ctx, cx, cy, radius * 0.82, p.bg, 1);
+
+  ctx.font = `900 ${radius * 0.95}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = p.text;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText((d.headline || "C").charAt(0), cx, cy);
+
+  ctx.font = `900 ${size * 0.07}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = p.text;
+  ctx.fillText(d.headline.slice(0, 28), cx, h * 0.73);
+
+  ctx.font = `400 ${size * 0.025}px ${FONT_BODY}`;
+  ctx.fillStyle = p.muted;
+  ctx.fillText("BRAND IDENTITY CONCEPT", cx, h * 0.81);
+  ctx.textAlign = "left";
+}
+
+function drawCoverLayout(ctx, w, h, d) {
+  const p = d.palette;
+  const margin = Math.min(w, h) * 0.08;
+  drawBackground(ctx, w, h, p, d.seed);
+
+  // Editorial frame.
   ctx.strokeStyle = p.accent;
-  ctx.lineWidth = Math.max(3, scale * 0.004);
-  ctx.beginPath();
-  ctx.moveTo(w - margin * 1.7, margin);
-  ctx.lineTo(w - margin, margin);
-  ctx.lineTo(w - margin, margin * 1.7);
-  ctx.stroke();
+  ctx.lineWidth = Math.max(3, Math.min(w, h) * 0.006);
+  ctx.strokeRect(margin, margin, w - margin * 2, h - margin * 2);
+
+  drawSunburst(ctx, w * 0.75, h * 0.38, Math.min(w, h) * 0.27, p.accent, 0.17);
+  drawTopLabel(ctx, d.content.category, margin * 1.5, margin * 1.55, p, h * 0.025);
+
+  const title = d.headline || d.content.headline;
+  const size = fitText(ctx, title, w * 0.72, h * 0.13, h * 0.055);
+
+  ctx.font = `900 ${size}px ${FONT_DISPLAY}`;
+  ctx.fillStyle = p.text;
+  ctx.textBaseline = "top";
+
+  wrapLines(ctx, title, w * 0.72, 5).forEach((t, i) => {
+    ctx.fillText(t, margin * 1.5, h * 0.43 + i * size * 1.08);
+  });
+
+  drawWrapped(ctx, d.description || d.content.subtitle, margin * 1.5, h * 0.79, w * 0.7, h * 0.025, p.muted);
+}
+
+function renderDesign(d) {
+  const { w, h } = getDimensions(d.ratio, d.quality);
+  const canvas = document.createElement("canvas");
+
+  canvas.width = w;
+  canvas.height = h;
+
+  const ctx = canvas.getContext("2d", { alpha:false });
+
+  if (!ctx) throw new Error("Your browser could not create the design canvas.");
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  switch (d.family) {
+    case "thumbnail":
+      drawThumbnailLayout(ctx, w, h, d);
+      break;
+    case "business":
+      drawBusinessCard(ctx, w, h, d);
+      break;
+    case "logo":
+      drawLogoConcept(ctx, w, h, d);
+      break;
+    case "cover":
+      drawCoverLayout(ctx, w, h, d);
+      break;
+    default:
+      drawPosterLayout(ctx, w, h, d);
+  }
 
   return canvas.toDataURL("image/png");
 }
 
-function createDesignObject(prompt, type, ratio, quality) {
+function makeDesign(prompt, type, ratio, quality) {
+  const seed = hashString(prompt + type);
   const content = extractContent(prompt, type);
-  const seed = [...prompt].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const family = detectDesignType(type, prompt);
 
   return {
+    id: `crese-${Date.now()}`,
     prompt,
     type,
     ratio,
     quality,
+    seed,
+    family,
     content,
     headline: content.headline,
-    description: content.subline,
-    palette: choosePalette(prompt, type),
-    style: seed % 3
+    description: content.subtitle,
+    palette: choosePalette(prompt)
   };
+}
+
+function updatePalette(design, instruction) {
+  const p = instruction.toLowerCase();
+
+  const changes = [
+    { match:/black|dark background/, values:{bg:"#09090c",surface:"#202027",text:"#ffffff",muted:"#c6c6cc"} },
+    { match:/white|light background/, values:{bg:"#f5f5f5",surface:"#ffffff",text:"#181818",muted:"#686868"} },
+    { match:/purple/, values:{bg:"#211332",surface:"#39224e",accent:"#d5a8ff",text:"#fff8ff",muted:"#d3c1df"} },
+    { match:/blue/, values:{bg:"#092638",surface:"#123e56",accent:"#70d8e8",text:"#f5fbff",muted:"#b8d0db"} },
+    { match:/green/, values:{bg:"#102b20",surface:"#1c4533",accent:"#b9dc91",text:"#f8f8eb",muted:"#c1d0bd"} },
+    { match:/gold|yellow/, values:{accent:"#e8bd68"} },
+    { match:/red/, values:{accent:"#ef5b55"} },
+    { match:/pink|rose/, values:{accent:"#ffb6c9"} },
+    { match:/orange/, values:{accent:"#ff9b55"} }
+  ];
+
+  for (const change of changes) {
+    if (change.match.test(p)) {
+      Object.assign(design.palette, change.values);
+      break;
+    }
+  }
+}
+
+function applyCorrection(design, instruction) {
+  const text = instruction.trim();
+
+  updatePalette(design, text);
+
+  const title = text.match(/(?:change|replace|set)\s+(?:the\s+)?(?:headline|title)\s+(?:to|as)\s+["“]?(.+?)["”]?$/i);
+
+  if (title) {
+    design.headline = title[1].toUpperCase().slice(0, 100);
+  } else if (/bigger headline|larger title|increase headline/.test(text.toLowerCase())) {
+    design.headline = design.headline.toUpperCase();
+  }
+
+  const subtitle = text.match(/(?:change|replace|set)\s+(?:the\s+)?(?:subtitle|description|tagline)\s+(?:to|as)\s+["“]?(.+?)["”]?$/i);
+  if (subtitle) design.description = subtitle[1].slice(0, 140);
+
+  if (/thumbnail layout|youtube thumbnail/.test(text.toLowerCase())) {
+    design.family = "thumbnail";
+  }
+  if (/logo layout|logo concept/.test(text.toLowerCase())) {
+    design.family = "logo";
+  }
+  if (/business card layout/.test(text.toLowerCase())) {
+    design.family = "business";
+  }
+
+  if (/more minimal|simpler|less decoration/.test(text.toLowerCase())) {
+    design.seed = 1;
+  }
+
+  return design;
 }
 
 async function generateDesign() {
@@ -350,13 +690,15 @@ async function generateDesign() {
   $("correctionBox")?.classList.add("hidden");
   $("resultStatus").textContent = "Creating";
 
-  setLoading(true, "Building your design...");
+  setLoading(true, "Composing your design...");
 
-  // Let the browser paint the loading state first.
+  // Yield once so the loading indicator appears.
   await new Promise(resolve => requestAnimationFrame(resolve));
 
+  const start = performance.now();
+
   try {
-    currentDesign = createDesignObject(
+    currentDesign = makeDesign(
       prompt,
       currentType,
       currentRatio,
@@ -364,13 +706,13 @@ async function generateDesign() {
     );
 
     currentImage = renderDesign(currentDesign);
-    currentDesignId = `crese-${Date.now()}`;
+    currentDesignId = currentDesign.id;
 
     $("resultImage").src = currentImage;
     $("resultImage").classList.remove("hidden");
-    $("loadingState").classList.add("hidden");
-    $("resultActions").classList.remove("hidden");
-    $("correctionBox").classList.remove("hidden");
+    $("loadingState")?.classList.add("hidden");
+    $("resultActions")?.classList.remove("hidden");
+    $("correctionBox")?.classList.remove("hidden");
     $("resultStatus").textContent = "Ready";
 
     saveCreation({
@@ -381,59 +723,17 @@ async function generateDesign() {
       created: new Date().toISOString()
     });
 
-    notify("Your design has been created!");
+    const elapsed = Math.round(performance.now() - start);
+    console.log(`Crese rendered design in ${elapsed}ms`);
+
+    notify("Your design is ready!");
   } catch (error) {
-    console.error(error);
+    console.error("Crese rendering error:", error);
     $("resultStatus").textContent = "Failed";
-    notify("Crese could not render this design. Please try again.");
+    notify(error.message || "Could not create this design.");
   } finally {
     setLoading(false);
   }
-}
-
-function applyCorrection(design, instruction) {
-  const text = instruction.toLowerCase();
-
-  if (/black background|background black/.test(text)) {
-    design.palette = { ...design.palette, bg: "#080808", panel: "#202020", text: "#ffffff" };
-  } else if (/white background|background white/.test(text)) {
-    design.palette = { ...design.palette, bg: "#f7f7f7", panel: "#ffffff", text: "#171717", muted: "#666666" };
-  } else if (/purple/.test(text)) {
-    design.palette = { ...design.palette, bg: "#21113a", panel: "#39205a", accent: "#c6a3ff" };
-  } else if (/blue/.test(text)) {
-    design.palette = { ...design.palette, bg: "#071d35", panel: "#123d65", accent: "#63c8ff" };
-  } else if (/green/.test(text)) {
-    design.palette = { ...design.palette, bg: "#102b20", panel: "#1c4935", accent: "#9ee6b5" };
-  } else if (/gold|yellow/.test(text)) {
-    design.palette = { ...design.palette, accent: "#f0c45c" };
-  } else if (/red/.test(text)) {
-    design.palette = { ...design.palette, accent: "#ff5c5c" };
-  }
-
-  if (/bigger|larger|increase.*headline|larger headline/.test(text)) {
-    design.headline = design.headline.slice(0, 55);
-    design.style = 0;
-  }
-
-  if (/smaller headline|reduce.*headline/.test(text)) {
-    design.headline = design.headline.slice(0, 30);
-  }
-
-  const titleMatch = instruction.match(/(?:headline|title)\s+(?:to|as)\s+["“]?(.+?)["”]?$/i);
-  if (titleMatch) {
-    design.headline = titleMatch[1].toUpperCase().slice(0, 90);
-  }
-
-  const descriptionMatch = instruction.match(/(?:subtitle|description|supporting text)\s+(?:to|as)\s+["“]?(.+?)["”]?$/i);
-  if (descriptionMatch) {
-    design.description = descriptionMatch[1].slice(0, 150);
-  }
-
-  if (/minimal|simpler|less decoration/.test(text)) design.style = 1;
-  if (/bold|dramatic|strong/.test(text)) design.style = 0;
-  if (/framed|border|inside a frame/.test(text)) design.style = 2;
-
-  return design;
 }
 
 async function correctDesign() {
@@ -446,7 +746,7 @@ async function correctDesign() {
     return;
   }
 
-  setLoading(true, "Updating your design...");
+  setLoading(true, "Refining your design...");
   $("resultActions")?.classList.add("hidden");
   $("resultStatus").textContent = "Updating";
 
@@ -470,7 +770,7 @@ async function correctDesign() {
       created: new Date().toISOString()
     });
 
-    notify("Your design has been updated.");
+    notify("Your design has been refined.");
   } catch (error) {
     console.error(error);
     $("resultStatus").textContent = "Error";
@@ -481,11 +781,14 @@ async function correctDesign() {
 }
 
 function downloadDesign() {
-  if (!currentImage) return;
+  if (!currentImage) {
+    notify("Create a design first.");
+    return;
+  }
 
   const link = document.createElement("a");
   link.href = currentImage;
-  link.download = "crese-design.png";
+  link.download = `crese-${Date.now()}.png`;
   document.body.appendChild(link);
   link.click();
   link.remove();
@@ -496,9 +799,14 @@ function saveCreation(item) {
     let projects = JSON.parse(localStorage.getItem("crese_creations") || "[]");
     projects = projects.filter(p => p.id !== item.id);
     projects.unshift(item);
-    localStorage.setItem("crese_creations", JSON.stringify(projects.slice(0, 15)));
+
+    // Limit local browser storage usage.
+    localStorage.setItem(
+      "crese_creations",
+      JSON.stringify(projects.slice(0, 10))
+    );
   } catch (error) {
-    console.warn("Could not save design locally:", error);
+    console.warn("Local save failed:", error);
     notify("Design created, but browser storage is full.");
   }
 }
@@ -507,18 +815,23 @@ function showProjects() {
   const section = $("projectsSection");
   const grid = $("projectsGrid");
 
+  if (!section || !grid) return;
+
   section.classList.remove("hidden");
   $("resultSection")?.classList.add("hidden");
   $("create")?.classList.add("hidden");
 
-  const projects = JSON.parse(localStorage.getItem("crese_creations") || "[]");
+  let projects = [];
+  try {
+    projects = JSON.parse(localStorage.getItem("crese_creations") || "[]");
+  } catch (_) {}
 
   if (!projects.length) {
     grid.innerHTML = "<p>You haven't created any designs yet.</p>";
   } else {
     grid.innerHTML = projects.map((p, index) => `
       <article class="project-item">
-        <img src="${escapeHTML(p.image)}" alt="Saved design ${index + 1}">
+        <img src="${escapeHTML(p.image)}" alt="Saved Crese design ${index + 1}">
         <div>${escapeHTML(p.type || "Crese design")}</div>
         <button type="button" data-open-project="${index}">Open design</button>
       </article>
@@ -527,27 +840,46 @@ function showProjects() {
     grid.querySelectorAll("[data-open-project]").forEach(button => {
       button.addEventListener("click", () => {
         const item = projects[Number(button.dataset.openProject)];
-        currentImage = item.image;
-        currentPrompt = item.prompt;
-        currentType = item.type;
-        currentDesignId = item.id;
-        $("resultImage").src = currentImage;
-        $("resultImage").classList.remove("hidden");
-        $("resultSection").classList.remove("hidden");
-        $("resultActions").classList.remove("hidden");
-        $("projectsSection").classList.add("hidden");
-        $("create").classList.remove("hidden");
-        $("resultSection").scrollIntoView({ behavior: "smooth" });
+        openSavedDesign(item);
       });
     });
   }
 
-  section.scrollIntoView({ behavior: "smooth" });
+  section.scrollIntoView({ behavior:"smooth" });
+}
+
+function openSavedDesign(item) {
+  currentImage = item.image;
+  currentPrompt = item.prompt;
+  currentType = item.type;
+  currentDesignId = item.id;
+
+  // Reconstruct design settings for editing when available.
+  currentDesign = makeDesign(
+    item.prompt || "",
+    item.type || "Graphic Design",
+    currentRatio,
+    "high"
+  );
+
+  $("resultImage").src = currentImage;
+  $("resultImage").classList.remove("hidden");
+  $("resultSection")?.classList.remove("hidden");
+  $("resultActions")?.classList.remove("hidden");
+  $("correctionBox")?.classList.remove("hidden");
+  $("projectsSection")?.classList.add("hidden");
+  $("create")?.classList.remove("hidden");
+
+  $("resultSection")?.scrollIntoView({ behavior:"smooth" });
 }
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
   })[char]);
 }
 
@@ -557,16 +889,18 @@ function resetCreation() {
   currentPrompt = "";
   currentDesign = null;
 
-  $("prompt").value = "";
-  $("correctionPrompt").value = "";
-  $("charCount").textContent = "0 / 2000";
-  $("resultSection").classList.add("hidden");
-  $("projectsSection").classList.add("hidden");
-  $("create").classList.remove("hidden");
-  $("resultImage").classList.add("hidden");
-  $("resultActions").classList.add("hidden");
-  $("correctionBox").classList.add("hidden");
-  $("create").scrollIntoView({ behavior: "smooth" });
+  if ($("prompt")) $("prompt").value = "";
+  if ($("correctionPrompt")) $("correctionPrompt").value = "";
+  if ($("charCount")) $("charCount").textContent = "0 / 2000";
+
+  $("resultSection")?.classList.add("hidden");
+  $("projectsSection")?.classList.add("hidden");
+  $("create")?.classList.remove("hidden");
+  $("resultImage")?.classList.add("hidden");
+  $("resultActions")?.classList.add("hidden");
+  $("correctionBox")?.classList.add("hidden");
+
+  $("create")?.scrollIntoView({ behavior:"smooth" });
 }
 
 $("generateBtn")?.addEventListener("click", generateDesign);
@@ -581,4 +915,4 @@ $("prompt")?.addEventListener("keydown", event => {
   }
 });
 
-console.log("Crese Design Maker loaded — local rendering enabled.");
+console.log("Crese Professional Design Maker loaded.");

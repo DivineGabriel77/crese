@@ -13,6 +13,7 @@ let currentType = "";
 let currentRatio = "landscape";
 let currentDesign = null;
 let isWorking = false;
+let uploadedDesignImages = [];
 
 const $ = id => document.getElementById(id);
 const API_URL = String(window.CRESE_API_URL || "").replace(/\/$/, "");
@@ -51,16 +52,17 @@ const PALETTES = [
 ];
 
 const DESIGN_TYPES = {
+  church: ["church programme", "church program", "church event", "service programme", "service program"],
+  story: ["instagram story", "story", "reel cover", "vertical story"],
+  flyer: ["business flyer", "church event flyer", "flyer", "promotional flyer"],
   thumbnail: ["thumbnail", "youtube", "video cover"],
-  flyer: ["flyer", "business flyer", "promotional flyer"],
-  poster: ["poster", "event poster", "advert"],
-  social: ["instagram", "social media", "facebook", "social graphic"],
-  story: ["story", "reel cover", "vertical story"],
-  logo: ["logo", "brand mark"],
   business: ["business card", "contact card"],
-  banner: ["banner", "header", "website banner"],
-  cover: ["book cover", "podcast cover", "album cover"],
-  product: ["product ad", "product advertisement", "product promo"]
+  logo: ["logo", "brand mark"],
+  cover: ["book cover", "podcast cover", "album cover", "invitation"],
+  product: ["product ad", "product advertisement", "product promo"],
+  banner: ["banner", "header", "website banner", "facebook cover"],
+  social: ["instagram", "social media", "facebook", "social graphic"],
+  poster: ["poster", "event poster", "advert"]
 };
 
 function notify(message) {
@@ -146,12 +148,24 @@ function choosePalette(prompt) {
 }
 
 function detectDesignType(type, prompt) {
-  const combined = `${type} ${prompt}`.toLowerCase();
-
-  for (const [name, keywords] of Object.entries(DESIGN_TYPES)) {
-    if (keywords.some(word => combined.includes(word))) return name;
-  }
-
+  const selected = String(type || "").toLowerCase();
+  const promptText = String(prompt || "").toLowerCase();
+  const exact = [
+    ["church", /church programme|church program|church event|service programme|service program/],
+    ["story", /instagram story|ig story|instagram stories/],
+    ["flyer", /business flyer|church event flyer|promotional flyer/],
+    ["thumbnail", /youtube thumbnail|thumbnail/],
+    ["business", /business card/], ["logo", /logo/],
+    ["cover", /wedding invitation|birthday invitation|book cover|podcast cover/],
+    ["product", /product advertisement|product ad/],
+    ["banner", /website banner|facebook cover/],
+    ["poster", /event poster|poster/]
+  ];
+  for (const [family, pattern] of exact) if (pattern.test(selected)) return family;
+  if (/instagram story|ig story/.test(selected)) return "story";
+  if (/church/.test(selected)) return "church";
+  if (/flyer/.test(selected)) return "flyer";
+  for (const [family, pattern] of exact) if (pattern.test(promptText)) return family;
   return "poster";
 }
 
@@ -575,6 +589,73 @@ function drawCoverLayout(ctx, w, h, d) {
   drawWrapped(ctx, d.description || d.content.subtitle, margin * 1.5, h * 0.79, w * 0.7, h * 0.025, p.muted);
 }
 
+
+function drawUploadedPhoto(ctx, d, x, y, w, h, radius = 18) {
+  const photo = d.uploadedImages && d.uploadedImages[0];
+  if (!photo || !photo.complete || !photo.naturalWidth) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  const scale = Math.max(w / photo.naturalWidth, h / photo.naturalHeight);
+  const sw = photo.naturalWidth * scale, sh = photo.naturalHeight * scale;
+  ctx.drawImage(photo, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh);
+  ctx.restore();
+}
+
+function drawFlyerLayout(ctx, w, h, d) {
+  const p = d.palette, m = Math.min(w, h) * .075, portrait = h > w;
+  drawBackground(ctx, w, h, p, d.seed);
+  const photoW = portrait ? w - 2*m : w * .43;
+  const photoH = portrait ? h * .34 : h - 2*m;
+  const photoX = portrait ? m : w - photoW - m;
+  const photoY = portrait ? h * .55 : m;
+  drawUploadedPhoto(ctx, d, photoX, photoY, photoW, photoH, Math.min(w,h)*.025);
+  ctx.fillStyle = p.accent;
+  ctx.fillRect(m, m*1.25, Math.min(w*.13, h*.012), Math.max(7,h*.012));
+  drawTopLabel(ctx, d.content.category, m, m*2.1, p, Math.min(w,h)*.022);
+  const title = d.headline || d.content.headline;
+  const maxW = portrait ? w-2*m : w*.49;
+  const size = fitText(ctx,title,maxW,Math.min(w,h)*.105,Math.min(w,h)*.045);
+  ctx.font = `800 ${size}px ${FONT_DISPLAY}`; ctx.fillStyle=p.text; ctx.textBaseline="top";
+  wrapLines(ctx,title,maxW,5).forEach((t,i)=>ctx.fillText(t,m,portrait?h*.16:h*.29+i*size*1.08));
+  const descY = portrait ? h*.43 : h*.29 + size*2.4;
+  drawWrapped(ctx,d.description || "A moment worth sharing.",m,descY,maxW,Math.min(w,h)*.025,p.muted,500,3);
+  if (d.content.contact) drawWrapped(ctx,d.content.contact,m,portrait?h*.49:h*.79,maxW,Math.min(w,h)*.025,p.accent,700,1);
+  line(ctx,m,h-m*1.2,w-m,h-m*1.2,p.accent,Math.max(2,Math.min(w,h)*.003));
+}
+
+function drawStoryLayout(ctx, w, h, d) {
+  const p=d.palette, m=Math.min(w,h)*.075;
+  drawBackground(ctx,w,h,p,d.seed);
+  drawUploadedPhoto(ctx,d,w*.08,h*.075,w*.84,h*.48,Math.min(w,h)*.035);
+  ctx.fillStyle=p.accent; ctx.globalAlpha=.92; ctx.fillRect(m,h*.60,w-m*2,h*.012); ctx.globalAlpha=1;
+  drawTopLabel(ctx,d.content.category,m,h*.67,p,h*.022);
+  const title=d.headline||d.content.headline;
+  const size=fitText(ctx,title,w-m*2,h*.105,h*.055);
+  ctx.font=`800 ${size}px ${FONT_DISPLAY}`; ctx.fillStyle=p.text; ctx.textBaseline="top";
+  wrapLines(ctx,title,w-m*2,4).forEach((t,i)=>ctx.fillText(t,m,h*.72+i*size*1.05));
+  drawWrapped(ctx,d.description||"",m,h*.91,w-m*2,h*.021,p.muted,500,2);
+}
+
+function drawChurchProgramLayout(ctx,w,h,d) {
+  const p=d.palette,m=Math.min(w,h)*.075,portrait=h>w;
+  drawBackground(ctx,w,h,p,d.seed);
+  ctx.save(); ctx.strokeStyle=p.accent; ctx.lineWidth=Math.max(3,Math.min(w,h)*.006);
+  ctx.strokeRect(m,m,w-2*m,h-2*m); ctx.strokeRect(m*1.22,m*1.22,w-m*2.44,h-m*2.44); ctx.restore();
+  drawUploadedPhoto(ctx,d,w*.28,h*.12,w*.44,portrait?h*.25:h*.30,Math.min(w,h)*.025);
+  ctx.textAlign="center";
+  drawTopLabel(ctx,d.content.category,w/2,m*1.8,p,Math.min(w,h)*.022);
+  const title=d.headline||"WORSHIP & PRAISE";
+  const maxW=w-m*2.8, size=fitText(ctx,title,maxW,Math.min(w,h)*.09,Math.min(w,h)*.045);
+  ctx.font=`800 ${size}px ${FONT_DISPLAY}`;ctx.fillStyle=p.text;ctx.textBaseline="top";
+  const lines=wrapLines(ctx,title,maxW,4); lines.forEach((t,i)=>ctx.fillText(t,w/2,h*.48+i*size*1.06));
+  line(ctx,w*.24,h*.48+lines.length*size*1.18,w*.76,h*.48+lines.length*size*1.18,p.accent,Math.max(2,h*.003));
+  drawWrapped(ctx,d.description||"WELCOME • WORSHIP • WORD • FELLOWSHIP",w*.19,h*.78,w*.62,Math.min(w,h)*.022,p.muted,500,3);
+  if(d.content.date) drawWrapped(ctx,d.content.date,w*.2,h*.88,w*.6,Math.min(w,h)*.022,p.accent,700,1);
+  ctx.textAlign="left";
+}
+
 function renderDesign(d) {
   const { w, h } = getDimensions(d.ratio, d.quality);
   const canvas = document.createElement("canvas");
@@ -590,6 +671,15 @@ function renderDesign(d) {
   ctx.imageSmoothingQuality = "high";
 
   switch (d.family) {
+    case "church":
+      drawChurchProgramLayout(ctx, w, h, d);
+      break;
+    case "story":
+      drawStoryLayout(ctx, w, h, d);
+      break;
+    case "flyer":
+      drawFlyerLayout(ctx, w, h, d);
+      break;
     case "thumbnail":
       drawThumbnailLayout(ctx, w, h, d);
       break;
@@ -604,6 +694,13 @@ function renderDesign(d) {
       break;
     default:
       drawPosterLayout(ctx, w, h, d);
+  }
+
+  // For other design families, place the user's first uploaded image as a framed visual.
+  if (!["flyer", "story", "church"].includes(d.family) && d.uploadedImages && d.uploadedImages.length) {
+    const photoW = w * (h > w ? .42 : .34);
+    const photoH = h * (h > w ? .20 : .48);
+    drawUploadedPhoto(ctx, d, w - photoW - w*.055, h*.12, photoW, photoH, Math.min(w,h)*.025);
   }
 
   return canvas.toDataURL("image/png");
@@ -625,7 +722,8 @@ function makeDesign(prompt, type, ratio, quality) {
     content,
     headline: content.headline,
     description: content.subtitle,
-    palette: choosePalette(prompt)
+    palette: choosePalette(prompt),
+    uploadedImages: uploadedDesignImages
   };
 }
 
@@ -699,6 +797,10 @@ async function generateDesign() {
   currentPrompt = prompt;
   currentType = $("designType")?.value || "Graphic Design";
   currentRatio = $("aspectRatio")?.value || "landscape";
+  if (["Instagram story", "Church programme", "Wedding invitation", "Birthday invitation"].includes(currentType) && currentRatio === "landscape") {
+    currentRatio = "portrait";
+    if ($("aspectRatio")) $("aspectRatio").value = "portrait";
+  }
 
   const quality = $("quality")?.value || "high";
 
@@ -977,3 +1079,31 @@ $("prompt")?.addEventListener("keydown", event => {
 });
 
 console.log("Crese Professional Design Maker loaded.");
+
+
+// User-provided images are decoded in the browser and composed into the design.
+$("designImages")?.addEventListener("change", async event => {
+  const files = Array.from(event.target.files || []).filter(file => file.type.startsWith("image/")).slice(0, 6);
+  uploadedDesignImages = [];
+  const preview = $("imagePreviewList");
+  if (preview) preview.innerHTML = "";
+  for (const file of files) {
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const img = new Image();
+    img.src = url;
+    await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
+    if (img.complete && img.naturalWidth) uploadedDesignImages.push(img);
+    if (preview) {
+      const item = document.createElement("div"); item.className = "image-preview-item";
+      const thumb = document.createElement("img"); thumb.src = url; thumb.alt = file.name;
+      const name = document.createElement("span"); name.textContent = file.name;
+      item.append(thumb, name); preview.appendChild(item);
+    }
+  }
+  notify(`${uploadedDesignImages.length} image${uploadedDesignImages.length===1?"":"s"} ready to use.`);
+});

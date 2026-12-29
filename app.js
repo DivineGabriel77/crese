@@ -967,11 +967,10 @@ async function generateDesign() {
   }
 
   currentPrompt = prompt;
-  currentType = $("designType")?.value || "Graphic Design";
+  // Infer the design family from the user's own brief; no category picker is required.
+  currentType = detectDesignType("", prompt) || "poster";
   currentRatio = $("aspectRatio")?.value || "landscape";
-  if (["Instagram story"].includes(currentType)) currentRatio = "portrait";
-  if (["Business flyer", "Church programme", "Church event flyer", "Wedding invitation", "Birthday invitation", "Restaurant menu", "Price list", "Certificate"].includes(currentType) && currentRatio === "landscape") currentRatio = "portrait";
-  if (["Instagram story", "Church programme", "Wedding invitation", "Birthday invitation"].includes(currentType) && currentRatio === "landscape") {
+  if (["story", "church", "flyer", "cover"].includes(currentType) && currentRatio === "landscape") {
     currentRatio = "portrait";
     if ($("aspectRatio")) $("aspectRatio").value = "portrait";
   }
@@ -1252,6 +1251,76 @@ function resetCreation() {
 }
 
 $("generateBtn")?.addEventListener("click", generateDesign);
+
+// Voice input uses the browser's built-in speech recognition when available.
+(() => {
+  const button = $("voiceBtn");
+  const status = $("voiceStatus");
+  const buttonText = $("voiceButtonText");
+  const promptBox = $("prompt");
+  if (!button || !promptBox) return;
+
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    button.disabled = true;
+    button.title = "Voice input is not supported in this browser. You can type your idea instead.";
+    if (status) status.textContent = "Voice input is unavailable in this browser. Type your idea instead.";
+    return;
+  }
+
+  let recognition = null;
+  let listening = false;
+  button.addEventListener("click", () => {
+    if (listening && recognition) {
+      recognition.stop();
+      return;
+    }
+
+    recognition = new SpeechRecognition();
+    recognition.lang = "en-NG";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    const startingText = promptBox.value.trim();
+    let finalTranscript = "";
+
+    recognition.onstart = () => {
+      listening = true;
+      button.classList.add("listening");
+      if (buttonText) buttonText.textContent = "Listening… tap to stop";
+      if (status) status.textContent = "Speak clearly. Crese is listening.";
+    };
+    recognition.onresult = event => {
+      let interim = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalTranscript += transcript;
+        else interim += transcript;
+      }
+      const spoken = (finalTranscript + " " + interim).trim();
+      promptBox.value = [startingText, spoken].filter(Boolean).join(startingText ? " " : "");
+      promptBox.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    recognition.onerror = event => {
+      if (status) status.textContent = event.error === "not-allowed"
+        ? "Microphone permission was blocked. Allow microphone access and try again."
+        : "Could not hear that clearly. Please try again or type your idea.";
+    };
+    recognition.onend = () => {
+      listening = false;
+      button.classList.remove("listening");
+      if (buttonText) buttonText.textContent = "Speak your idea";
+      if (finalTranscript.trim() && status) status.textContent = "Your spoken idea has been added. You can edit it before creating.";
+      else if (status && !status.textContent.includes("permission")) status.textContent = "Or type your idea above";
+    };
+    try { recognition.start(); }
+    catch (error) {
+      listening = false;
+      if (status) status.textContent = "Microphone could not start. Please try again.";
+    }
+  });
+})();
+
 $("correctBtn")?.addEventListener("click", correctDesign);
 $("downloadBtn")?.addEventListener("click", downloadDesign);
 $("newDesignBtn")?.addEventListener("click", resetCreation);
@@ -1261,16 +1330,6 @@ $("prompt")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     generateDesign();
   }
-});
-
-// Choose a sensible starting canvas for common design formats.
-$("designType")?.addEventListener("change", () => {
-  const type = $("designType").value;
-  const ratio = $("aspectRatio");
-  if (!ratio) return;
-  if (type === "Instagram story") ratio.value = "portrait";
-  else if (["Business flyer","Church programme","Church event flyer","Wedding invitation","Birthday invitation","Restaurant menu","Price list","Certificate"].includes(type)) ratio.value = "portrait";
-  else if (["YouTube thumbnail","Website banner","Facebook cover"].includes(type)) ratio.value = "landscape";
 });
 
 console.log("Crese Professional Design Maker loaded.");

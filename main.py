@@ -27,7 +27,7 @@ DB_PATH = DATA_DIR / "crese.db"
 
 app = FastAPI(
     title="Crese Design Maker API",
-    version="2.2.0",
+    version="2.4.0",
     description="Storage service for Crese browser-rendered graphic designs."
 )
 
@@ -69,7 +69,7 @@ def initialize_database() -> None:
 
 initialize_database()
 
-# Provider responses are cached for 24 hours, as required by Pixabay API terms.
+# Openverse image search results are cached for 24 hours to reduce repeat requests.
 _IMAGE_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 _IMAGE_CACHE_SECONDS = 24 * 60 * 60
 
@@ -86,7 +86,7 @@ def home():
         "name": "Crese",
         "description": "Graphic Design Maker",
         "status": "online",
-        "version": "2.2.0"
+        "version": "2.4.0"
     }
 
 @app.get("/api/health")
@@ -95,6 +95,7 @@ def health():
         "status": "healthy",
         "application": "Crese Design Maker",
         "generation": "browser-based-programmatic-rendering",
+        "image_provider": "Openverse",
         "ai_generation": False,
         "storage": "sqlite"
     }
@@ -120,40 +121,6 @@ def _read_remote_image(url: str, max_bytes: int = 5_000_000) -> str | None:
         return None
 
 
-def _search_pixabay(query: str, limit: int) -> list[dict[str, Any]]:
-    api_key = os.getenv("PIXABAY_API_KEY", "").strip()
-    if not api_key:
-        return []
-    params = urlencode({
-        "key": api_key, "q": query, "image_type": "photo", "safesearch": "true",
-        "per_page": min(20, max(3, limit * 3)), "order": "popular"
-    })
-    request = URLRequest(f"https://pixabay.com/api/?{params}", headers={"User-Agent": "CreseGraphicDesignMaker/1.0"})
-    try:
-        with urlopen(request, timeout=12) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TimeoutError, OSError, ValueError):
-        return []
-
-    results: list[dict[str, Any]] = []
-    for hit in payload.get("hits", []):
-        data_url = _read_remote_image(hit.get("webformatURL", ""))
-        if not data_url:
-            continue
-        results.append({
-            "data_url": data_url,
-            "provider": "Pixabay",
-            "title": ", ".join((hit.get("tags") or "Pixabay image").split(", ")[:4]),
-            "creator": hit.get("user") or "Pixabay contributor",
-            "license": "Pixabay Content License",
-            "license_url": "https://pixabay.com/service/license-summary/",
-            "page_url": hit.get("pageURL") or "https://pixabay.com/"
-        })
-        if len(results) >= limit:
-            break
-    return results
-
-
 def _search_openverse(query: str, limit: int) -> list[dict[str, Any]]:
     params = urlencode({
         "q": query, "page_size": min(20, max(3, limit * 3)), "mature": "false",
@@ -168,8 +135,11 @@ def _search_openverse(query: str, limit: int) -> list[dict[str, Any]]:
 
     results: list[dict[str, Any]] = []
     for hit in payload.get("results", []):
-        image_url = hit.get("thumbnail") or hit.get("url")
-        data_url = _read_remote_image(image_url or "")
+        # Prefer the original image URL for better design quality; fall back to
+        # Openverse's thumbnail endpoint when the original cannot be fetched.
+        data_url = _read_remote_image(hit.get("url") or "")
+        if not data_url:
+            data_url = _read_remote_image(hit.get("thumbnail") or "")
         if not data_url:
             continue
         results.append({
@@ -188,37 +158,24 @@ def _search_openverse(query: str, limit: int) -> list[dict[str, Any]]:
 
 @app.get("/api/images/search")
 def search_images(q: str = Query(..., min_length=2, max_length=90), limit: int = Query(5, ge=1, le=6)):
-    """Search Pixabay and Openverse for graphic-design photos. Keys remain server-side."""
+    """Search Openverse only for openly licensed images used in Crese designs."""
     query = " ".join(q.strip().split())
     if not query:
         raise HTTPException(status_code=400, detail="Enter an image search description.")
-    cache_key = f"{query.casefold()}:{limit}"
+    cache_key = f"openverse:{query.casefold()}:{limit}"
     cached = _IMAGE_CACHE.get(cache_key)
     if cached and time.time() - cached[0] < _IMAGE_CACHE_SECONDS:
         return cached[1]
-
-    # Query both providers; keep Openverse results first, then Pixabay results.
-    per_provider = max(1, (limit + 1) // 2)
-    openverse_images = _search_openverse(query, per_provider)
-    pixabay_images = _search_pixabay(query, per_provider)
-    images = openverse_images + pixabay_images
-
-    # If one provider is unavailable or returns too few results, fill from the other.
-    if len(images) < limit:
-        extra_openverse = _search_openverse(query, limit) if len(openverse_images) < per_provider else []
-        extra_pixabay = _search_pixabay(query, limit) if len(pixabay_images) < per_provider else []
-        seen = {item["page_url"] for item in images}
-        for item in extra_openverse + extra_pixabay:
-            if item["page_url"] not in seen:
-                images.append(item)
-                seen.add(item["page_url"])
-            if len(images) >= limit:
-                break
-
-    result = {"success": True, "query": query, "providers": ["Openverse", "Pixabay"], "images": images[:limit], "message": "" if images else "No matching images were found. Try a simpler search phrase or add your own image."}
+    images = _search_openverse(query, limit)
+    result = {
+        "success": True,
+        "query": query,
+        "providers": ["Openverse"],
+        "images": images[:limit],
+        "message": "" if images else "Openverse found no usable images for that search. Try a more specific subject or upload your own image."
+    }
     _IMAGE_CACHE[cache_key] = (time.time(), result)
     return result
-
 
 @app.post("/api/designs")
 def save_design(record: DesignRecord):

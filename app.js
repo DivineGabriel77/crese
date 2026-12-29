@@ -1,5 +1,5 @@
 /* =========================================================
-   CRESE — PROFESSIONAL GRAPHIC DESIGN MAKER
+   CRESE — GRAPHIC DESIGN MAKER
    Pure JavaScript + Canvas. No AI. No image-generation API.
    Local rendering, multiple art-directed design systems.
    ========================================================= */
@@ -14,6 +14,8 @@ let currentRatio = "landscape";
 let currentDesign = null;
 let isWorking = false;
 let uploadedDesignImages = [];
+let userUploadedDesignImages = [];
+let fetchedImageCredits = [];
 
 const $ = id => document.getElementById(id);
 const API_URL = String(window.CRESE_API_URL || "").replace(/\/$/, "");
@@ -127,6 +129,8 @@ function hashString(value) {
 
 function choosePalette(prompt) {
   const p = prompt.toLowerCase();
+  if (/church|worship|gospel|programme|program/.test(p)) return { ...PALETTES[8], bg:"#f8f2e7", surface:"#eee3d2", accent:"#967044", text:"#34251e", muted:"#685747" };
+  if (/cake|bakery|restaurant|food|catering|pastry|dessert/.test(p)) return { ...PALETTES[1], bg:"#fff5e8", surface:"#f7e6d7", accent:"#b14a73", text:"#392116", muted:"#76584b" };
 
   const rules = [
     [/luxury|premium|gold|jewelry|jewellery|exclusive/, 0],
@@ -590,69 +594,151 @@ function drawCoverLayout(ctx, w, h, d) {
 }
 
 
-function drawUploadedPhoto(ctx, d, x, y, w, h, radius = 18) {
-  const photo = d.uploadedImages && d.uploadedImages[0];
-  if (!photo || !photo.complete || !photo.naturalWidth) return;
+
+function drawUploadedPhoto(ctx, d, x, y, w, h, radius = 18, index = 0) {
+  const photos = d.uploadedImages || [];
+  const photo = photos[index] || photos[0];
+  if (!photo || !photo.complete || !photo.naturalWidth) return false;
   ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, radius);
-  ctx.clip();
-  const scale = Math.max(w / photo.naturalWidth, h / photo.naturalHeight);
-  const sw = photo.naturalWidth * scale, sh = photo.naturalHeight * scale;
-  ctx.drawImage(photo, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh);
+  ctx.shadowColor = "rgba(40,20,25,.22)";
+  ctx.shadowBlur = Math.max(10, Math.min(w,h)*.035);
+  ctx.shadowOffsetY = Math.max(5, Math.min(w,h)*.012);
+  roundRect(ctx,x,y,w,h,radius,"#fff");
+  ctx.shadowColor = "transparent";
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,radius); ctx.clip();
+  const scale = Math.max(w/photo.naturalWidth,h/photo.naturalHeight);
+  const sw=photo.naturalWidth*scale, sh=photo.naturalHeight*scale;
+  ctx.drawImage(photo,x+(w-sw)/2,y+(h-sh)/2,sw,sh);
+  ctx.restore();
+  return true;
+}
+
+function drawPhotoGrid(ctx,d,boxes,radius) {
+  boxes.forEach((b,i)=>drawUploadedPhoto(ctx,d,b[0],b[1],b[2],b[3],radius,i));
+}
+
+function drawDecorativeCream(ctx,w,h,accent,base="#fff8f0") {
+  ctx.fillStyle=base; ctx.fillRect(0,0,w,h);
+  const g=ctx.createRadialGradient(w*.88,h*.15,0,w*.88,h*.15,Math.max(w,h)*.65);
+  g.addColorStop(0,accent+"28"); g.addColorStop(1,base+"00");
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  ctx.save();ctx.globalAlpha=.09;ctx.strokeStyle=accent;ctx.lineWidth=Math.max(2,w*.003);
+  for(let i=0;i<4;i++){
+    ctx.beginPath();ctx.arc(-w*.12+i*w*.10,h*.5,Math.min(w,h)*(.28+i*.09),-1.3,1.3);ctx.stroke();
+  }
   ctx.restore();
 }
 
-function drawFlyerLayout(ctx, w, h, d) {
-  const p = d.palette, m = Math.min(w, h) * .075, portrait = h > w;
-  drawBackground(ctx, w, h, p, d.seed);
-  const photoW = portrait ? w - 2*m : w * .43;
-  const photoH = portrait ? h * .34 : h - 2*m;
-  const photoX = portrait ? m : w - photoW - m;
-  const photoY = portrait ? h * .55 : m;
-  drawUploadedPhoto(ctx, d, photoX, photoY, photoW, photoH, Math.min(w,h)*.025);
-  ctx.fillStyle = p.accent;
-  ctx.fillRect(m, m*1.25, Math.min(w*.13, h*.012), Math.max(7,h*.012));
-  drawTopLabel(ctx, d.content.category, m, m*2.1, p, Math.min(w,h)*.022);
-  const title = d.headline || d.content.headline;
-  const maxW = portrait ? w-2*m : w*.49;
-  const size = fitText(ctx,title,maxW,Math.min(w,h)*.105,Math.min(w,h)*.045);
-  ctx.font = `800 ${size}px ${FONT_DISPLAY}`; ctx.fillStyle=p.text; ctx.textBaseline="top";
-  wrapLines(ctx,title,maxW,5).forEach((t,i)=>ctx.fillText(t,m,portrait?h*.16:h*.29+i*size*1.08));
-  const descY = portrait ? h*.43 : h*.29 + size*2.4;
-  drawWrapped(ctx,d.description || "A moment worth sharing.",m,descY,maxW,Math.min(w,h)*.025,p.muted,500,3);
-  if (d.content.contact) drawWrapped(ctx,d.content.contact,m,portrait?h*.49:h*.79,maxW,Math.min(w,h)*.025,p.accent,700,1);
-  line(ctx,m,h-m*1.2,w-m,h-m*1.2,p.accent,Math.max(2,Math.min(w,h)*.003));
+function drawFlyerLayout(ctx,w,h,d) {
+  const p=d.palette, portrait=h>=w, side=Math.min(w,h), m=side*.065;
+  const cream=/food|cake|bakery|restaurant|catering|salon|beauty|fashion|boutique/i.test(d.prompt);
+  const bg=cream?"#fff5e8":p.bg, ink=cream?"#392116":p.text, accent=cream?"#a84622":p.accent;
+  drawDecorativeCream(ctx,w,h,accent,bg);
+  const title=d.headline||d.content.headline;
+  const hasPhotos=(d.uploadedImages||[]).length>0;
+
+  if(portrait){
+    // Editorial bakery-style hierarchy: large name, service copy and a photo gallery.
+    ctx.fillStyle=ink;ctx.textBaseline="top";
+    ctx.font=`700 ${fitText(ctx,title,w-m*2,side*.105,side*.052)}px Georgia, 'Times New Roman', serif`;
+    const titleLines=wrapLines(ctx,title,w-m*2,3);
+    titleLines.forEach((t,i)=>ctx.fillText(t,m,m*.95+i*side*.105));
+    const titleBottom=m*.95+titleLines.length*side*.105;
+    line(ctx,m,titleBottom+side*.025,w*.55,titleBottom+side*.025,accent,Math.max(3,side*.006));
+    if(d.description) drawWrapped(ctx,d.description,m,titleBottom+side*.055,w*.84,side*.027,ink,500,3);
+
+    // Right/central image block with multiple real product photos.
+    const gridY=h*.37, gridH=h*.43, gridX=w*.47, gridW=w*.47;
+    roundRect(ctx,gridX-m*.25,gridY-m*.18,gridW+m*.5,gridH+m*.35,side*.045,accent);
+    if(hasPhotos){
+      const gap=side*.018, cols=2, rows=Math.min(3,Math.ceil(d.uploadedImages.length/2));
+      const cw=(gridW-gap)/2, ch=(gridH-gap*(rows-1))/rows;
+      const boxes=[];
+      for(let i=0;i<Math.min(6,d.uploadedImages.length);i++){
+        const row=Math.floor(i/2), col=i%2;
+        boxes.push([gridX+col*(cw+gap),gridY+row*(ch+gap),cw,ch]);
+      }
+      drawPhotoGrid(ctx,d,boxes,side*.018);
+    } else {
+      // Do not pretend abstract geometry is a product photograph.
+      ctx.fillStyle=accent;ctx.globalAlpha=.14;ctx.beginPath();ctx.arc(gridX+gridW*.5,gridY+gridH*.5,gridW*.32,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+      ctx.fillStyle=ink;ctx.textAlign="center";ctx.font=`600 ${side*.025}px Arial`;ctx.fillText("ADD YOUR PHOTOS",gridX+gridW/2,gridY+gridH/2);ctx.textAlign="left";
+    }
+
+    const infoY=h*.83;
+    roundRect(ctx,m,infoY,w*.88,h*.115,side*.025,accent);
+    ctx.fillStyle="#fff";ctx.font=`700 ${side*.027}px Arial`;ctx.textBaseline="top";
+    ctx.fillText("CONTACT & ORDER",m+side*.025,infoY+side*.025);
+    if(d.content.contact) drawWrapped(ctx,d.content.contact,m+side*.025,infoY+side*.065,w*.80,side*.022,"#fff",600,2);
+    ctx.fillStyle=ink;ctx.font=`600 ${side*.021}px Arial`;
+    ctx.fillText(d.content.date||"AVAILABLE NOW",m,h*.97);
+  } else {
+    // Landscape: typography at left, generous photographic collage at right.
+    const leftW=w*.43, rightX=w*.49, rightW=w*.45, top=h*.10;
+    ctx.fillStyle=ink;ctx.textBaseline="top";
+    drawTopLabel(ctx,d.content.category,m,top, {...p,accent},side*.022);
+    const titleSize=fitText(ctx,title,leftW-m,side*.105,side*.05);
+    ctx.font=`700 ${titleSize}px Georgia, 'Times New Roman', serif`;
+    wrapLines(ctx,title,leftW-m,4).forEach((t,i)=>ctx.fillText(t,m,top+side*.07+i*titleSize*1.04));
+    drawWrapped(ctx,d.description||"",m,h*.52,leftW-m,side*.027,ink,500,4);
+    if(d.content.contact) drawWrapped(ctx,d.content.contact,m,h*.79,leftW-m,side*.024,accent,700,2);
+    if(hasPhotos){
+      const gap=side*.018, cols=2, rows=Math.min(3,Math.ceil(d.uploadedImages.length/2));
+      const cw=(rightW-gap)/2, ch=(h*.76-gap*(rows-1))/rows;
+      const boxes=[];
+      for(let i=0;i<Math.min(6,d.uploadedImages.length);i++)boxes.push([rightX+(i%2)*(cw+gap),h*.12+Math.floor(i/2)*(ch+gap),cw,ch]);
+      roundRect(ctx,rightX-side*.025,h*.09,rightW+side*.05,h*.80,side*.04,accent);
+      drawPhotoGrid(ctx,d,boxes,side*.018);
+    }
+  }
 }
 
-function drawStoryLayout(ctx, w, h, d) {
-  const p=d.palette, m=Math.min(w,h)*.075;
-  drawBackground(ctx,w,h,p,d.seed);
-  drawUploadedPhoto(ctx,d,w*.08,h*.075,w*.84,h*.48,Math.min(w,h)*.035);
-  ctx.fillStyle=p.accent; ctx.globalAlpha=.92; ctx.fillRect(m,h*.60,w-m*2,h*.012); ctx.globalAlpha=1;
-  drawTopLabel(ctx,d.content.category,m,h*.67,p,h*.022);
+function drawStoryLayout(ctx,w,h,d) {
+  const p=d.palette,m=Math.min(w,h)*.065,photo=(d.uploadedImages||[])[0];
+  drawDecorativeCream(ctx,w,h,p.accent,"#fff7f4");
+  if(photo) drawUploadedPhoto(ctx,d,m,m,w-2*m,h*.60,Math.min(w,h)*.035,0);
+  else {
+    const g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,p.surface);g.addColorStop(1,p.bg);
+    ctx.fillStyle=g;ctx.fillRect(m,m,w-2*m,h*.60);
+  }
+  // Elegant lower text panel with editorial type and restrained accent.
+  roundRect(ctx,m,h*.57,w-2*m,h*.36,Math.min(w,h)*.035,"#fff");
+  ctx.fillStyle=p.accent;ctx.fillRect(m*1.5,h*.63,w*.18,h*.012);
+  drawTopLabel(ctx,d.content.category,m*1.5,h*.68,p,Math.min(w,h)*.022);
   const title=d.headline||d.content.headline;
-  const size=fitText(ctx,title,w-m*2,h*.105,h*.055);
-  ctx.font=`800 ${size}px ${FONT_DISPLAY}`; ctx.fillStyle=p.text; ctx.textBaseline="top";
-  wrapLines(ctx,title,w-m*2,4).forEach((t,i)=>ctx.fillText(t,m,h*.72+i*size*1.05));
-  drawWrapped(ctx,d.description||"",m,h*.91,w-m*2,h*.021,p.muted,500,2);
+  const size=fitText(ctx,title,w-m*3,h*.095,h*.048);
+  ctx.font=`700 ${size}px Georgia, 'Times New Roman', serif`;ctx.fillStyle="#241b20";ctx.textBaseline="top";
+  wrapLines(ctx,title,w-m*3,3).forEach((t,i)=>ctx.fillText(t,m*1.5,h*.73+i*size*1.02));
+  drawWrapped(ctx,d.description||"",m*1.5,h*.88,w-m*3,h*.020,"#685b60",500,2);
 }
 
 function drawChurchProgramLayout(ctx,w,h,d) {
-  const p=d.palette,m=Math.min(w,h)*.075,portrait=h>w;
-  drawBackground(ctx,w,h,p,d.seed);
-  ctx.save(); ctx.strokeStyle=p.accent; ctx.lineWidth=Math.max(3,Math.min(w,h)*.006);
-  ctx.strokeRect(m,m,w-2*m,h-2*m); ctx.strokeRect(m*1.22,m*1.22,w-m*2.44,h-m*2.44); ctx.restore();
-  drawUploadedPhoto(ctx,d,w*.28,h*.12,w*.44,portrait?h*.25:h*.30,Math.min(w,h)*.025);
-  ctx.textAlign="center";
-  drawTopLabel(ctx,d.content.category,w/2,m*1.8,p,Math.min(w,h)*.022);
+  const p=d.palette,m=Math.min(w,h)*.065,accent=p.accent||"#9b7846";
+  drawDecorativeCream(ctx,w,h,accent,"#f8f2e7");
+  ctx.save();ctx.strokeStyle=accent;ctx.lineWidth=Math.max(3,Math.min(w,h)*.005);
+  ctx.strokeRect(m,m,w-2*m,h-2*m);ctx.strokeRect(m*1.28,m*1.28,w-m*2.56,h-m*2.56);ctx.restore();
   const title=d.headline||"WORSHIP & PRAISE";
-  const maxW=w-m*2.8, size=fitText(ctx,title,maxW,Math.min(w,h)*.09,Math.min(w,h)*.045);
-  ctx.font=`800 ${size}px ${FONT_DISPLAY}`;ctx.fillStyle=p.text;ctx.textBaseline="top";
-  const lines=wrapLines(ctx,title,maxW,4); lines.forEach((t,i)=>ctx.fillText(t,w/2,h*.48+i*size*1.06));
-  line(ctx,w*.24,h*.48+lines.length*size*1.18,w*.76,h*.48+lines.length*size*1.18,p.accent,Math.max(2,h*.003));
-  drawWrapped(ctx,d.description||"WELCOME • WORSHIP • WORD • FELLOWSHIP",w*.19,h*.78,w*.62,Math.min(w,h)*.022,p.muted,500,3);
-  if(d.content.date) drawWrapped(ctx,d.content.date,w*.2,h*.88,w*.6,Math.min(w,h)*.022,p.accent,700,1);
+  ctx.textAlign="center";ctx.fillStyle="#34251e";ctx.textBaseline="top";
+  drawTopLabel(ctx,"WELCOME • WORSHIP • THE WORD",w/2,m*1.9,{...p,accent},Math.min(w,h)*.020);
+  const photoCount=(d.uploadedImages||[]).length;
+  if(photoCount){
+    const heroW=w*.34, heroH=h*.25;
+    drawUploadedPhoto(ctx,d,(w-heroW)/2,h*.12,heroW,heroH,Math.min(w,h)*.025,0);
+  } else {
+    // Fine ornamental medallion instead of a random abstract illustration.
+    ctx.strokeStyle=accent;ctx.lineWidth=Math.max(3,Math.min(w,h)*.006);
+    ctx.beginPath();ctx.arc(w/2,h*.25,Math.min(w,h)*.105,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(w/2,h*.25,Math.min(w,h)*.085,0,Math.PI*2);ctx.stroke();
+    ctx.font=`700 ${Math.min(w,h)*.075}px Georgia`;ctx.fillStyle=accent;ctx.textBaseline="middle";ctx.fillText("✦",w/2,h*.25);
+  }
+  const titleY=photoCount?h*.42:h*.39;
+  const titleSize=fitText(ctx,title,w-m*3,Math.min(w,h)*.092,Math.min(w,h)*.045);
+  ctx.font=`700 ${titleSize}px Georgia, 'Times New Roman', serif`;ctx.fillStyle="#34251e";ctx.textBaseline="top";
+  wrapLines(ctx,title,w-m*3,3).forEach((t,i)=>ctx.fillText(t,w/2,titleY+i*titleSize*1.02));
+  line(ctx,w*.25,h*.62,w*.75,h*.62,accent,Math.max(3,h*.004));
+  drawWrapped(ctx,d.description||"WORSHIP • PRAISE • FELLOWSHIP",w*.18,h*.68,w*.64,Math.min(w,h)*.025,"#5b4b3e",500,3);
+  if(d.content.date) drawWrapped(ctx,d.content.date,w*.18,h*.82,w*.64,Math.min(w,h)*.024,accent,700,1);
+  if(d.content.contact) drawWrapped(ctx,d.content.contact,w*.18,h*.88,w*.64,Math.min(w,h)*.020,"#5b4b3e",500,2);
   ctx.textAlign="left";
 }
 
@@ -783,6 +869,92 @@ function applyCorrection(design, instruction) {
   return design;
 }
 
+// Free image sourcing: Pixabay + Openverse through the Crese backend.
+// Provider credentials stay on the server. Images are returned as temporary data URLs
+// so the browser can draw them into Canvas without cross-origin tainting.
+function getVisualSearchQuery(prompt) {
+  let q = String(prompt || "").toLowerCase();
+  q = q.replace(/https?:\/\/\S+/g, " ");
+  q = q.replace(/\b(please|make|create|design|put|place|add|include|show|use|with|into|inside|in|on|the|a|an|for|my|our|your|background|image|images|photo|photos|picture|pictures|graphic|flyer|poster|story|advertisement|ad|beautiful|professional|nice|fine|want|wants|i|me|there|here|and|of|to)\b/g, " ");
+  q = q.replace(/[^a-z0-9\s-]/g, " ").replace(/\s+/g, " ").trim();
+  return q.split(" ").filter(Boolean).slice(0, 8).join(" ").slice(0, 90);
+}
+
+async function fetchFreeVisuals(prompt, maxImages = 5) {
+  const query = getVisualSearchQuery(prompt);
+  fetchedImageCredits = [];
+  if (!query || !API_URL) return [];
+
+  const url = new URL(`${API_URL}/api/images/search`);
+  url.searchParams.set("q", query);
+  url.searchParams.set("limit", String(Math.min(6, Math.max(1, maxImages))));
+
+  const response = await fetch(url.toString(), { headers: { "Accept": "application/json" } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || `Image search failed (${response.status}).`);
+
+  const images = [];
+  for (const item of (data.images || [])) {
+    if (!item.data_url) continue;
+    const img = new Image();
+    img.src = item.data_url;
+    const loaded = await new Promise(resolve => {
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+    });
+    if (!loaded || img.naturalWidth < 80) continue;
+
+    images.push(img);
+    fetchedImageCredits.push({
+      title: item.title || "Untitled image",
+      artist: item.creator || "Creator not listed",
+      license: item.license || "See source page",
+      licenseUrl: item.license_url || item.page_url,
+      pageUrl: item.page_url,
+      provider: item.provider || "Image provider"
+    });
+    if (images.length >= maxImages) break;
+  }
+  return images;
+}
+
+function showImageCredits() {
+  const host = $("imageSourceCredits");
+  if (!host) return;
+  host.innerHTML = "";
+  if (!fetchedImageCredits.length) {
+    host.classList.add("hidden");
+    return;
+  }
+  host.classList.remove("hidden");
+  const heading = document.createElement("strong");
+  heading.textContent = "Image sources and credits — Pixabay & Openverse";
+  host.appendChild(heading);
+  fetchedImageCredits.forEach(item => {
+    const line = document.createElement("div");
+    const link = document.createElement("a");
+    link.href = item.pageUrl || "https://openverse.org/";
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = `${item.provider}: ${item.title}`;
+    const detail = document.createElement("span");
+    detail.textContent = ` — ${item.artist}; ${item.license}. `;
+    line.append(link, detail);
+    if (item.licenseUrl) {
+      const license = document.createElement("a");
+      license.href = item.licenseUrl;
+      license.target = "_blank";
+      license.rel = "noopener noreferrer";
+      license.textContent = "Licence";
+      line.appendChild(license);
+    }
+    host.appendChild(line);
+  });
+  const note = document.createElement("small");
+  note.textContent = "Openverse images can have different Creative Commons or public-domain terms. Check each image's licence and attribution requirements before publishing. Pixabay images are provided under the Pixabay Content License.";
+  host.appendChild(note);
+}
+
 async function generateDesign() {
   if (isWorking) return;
 
@@ -797,6 +969,8 @@ async function generateDesign() {
   currentPrompt = prompt;
   currentType = $("designType")?.value || "Graphic Design";
   currentRatio = $("aspectRatio")?.value || "landscape";
+  if (["Instagram story"].includes(currentType)) currentRatio = "portrait";
+  if (["Business flyer", "Church programme", "Church event flyer", "Wedding invitation", "Birthday invitation", "Restaurant menu", "Price list", "Certificate"].includes(currentType) && currentRatio === "landscape") currentRatio = "portrait";
   if (["Instagram story", "Church programme", "Wedding invitation", "Birthday invitation"].includes(currentType) && currentRatio === "landscape") {
     currentRatio = "portrait";
     if ($("aspectRatio")) $("aspectRatio").value = "portrait";
@@ -809,7 +983,7 @@ async function generateDesign() {
   $("correctionBox")?.classList.add("hidden");
   $("resultStatus").textContent = "Creating";
 
-  setLoading(true, "Composing your design...");
+  setLoading(true, userUploadedDesignImages.length ? "Composing your design..." : "Searching Pixabay and Openverse for matching photos...");
 
   // Yield once so the loading indicator appears.
   await new Promise(resolve => requestAnimationFrame(resolve));
@@ -817,6 +991,16 @@ async function generateDesign() {
   const start = performance.now();
 
   try {
+    uploadedDesignImages = [...userUploadedDesignImages];
+    fetchedImageCredits = [];
+    if (uploadedDesignImages.length < 6) {
+      try {
+        const freeImages = await fetchFreeVisuals(prompt, 6 - uploadedDesignImages.length);
+        uploadedDesignImages = [...uploadedDesignImages, ...freeImages].slice(0, 6);
+      } catch (imageError) {
+        console.warn("Pixabay/Openverse image search unavailable:", imageError);
+      }
+    }
     currentDesign = makeDesign(
       prompt,
       currentType,
@@ -833,6 +1017,7 @@ async function generateDesign() {
     $("resultActions")?.classList.remove("hidden");
     $("correctionBox")?.classList.remove("hidden");
     $("resultStatus").textContent = "Ready";
+    showImageCredits();
 
     saveCreation({
       id: currentDesignId,
@@ -1078,13 +1263,25 @@ $("prompt")?.addEventListener("keydown", event => {
   }
 });
 
+// Choose a sensible starting canvas for common design formats.
+$("designType")?.addEventListener("change", () => {
+  const type = $("designType").value;
+  const ratio = $("aspectRatio");
+  if (!ratio) return;
+  if (type === "Instagram story") ratio.value = "portrait";
+  else if (["Business flyer","Church programme","Church event flyer","Wedding invitation","Birthday invitation","Restaurant menu","Price list","Certificate"].includes(type)) ratio.value = "portrait";
+  else if (["YouTube thumbnail","Website banner","Facebook cover"].includes(type)) ratio.value = "landscape";
+});
+
 console.log("Crese Professional Design Maker loaded.");
 
 
 // User-provided images are decoded in the browser and composed into the design.
 $("designImages")?.addEventListener("change", async event => {
   const files = Array.from(event.target.files || []).filter(file => file.type.startsWith("image/")).slice(0, 6);
+  userUploadedDesignImages = [];
   uploadedDesignImages = [];
+  fetchedImageCredits = [];
   const preview = $("imagePreviewList");
   if (preview) preview.innerHTML = "";
   for (const file of files) {
@@ -1097,7 +1294,10 @@ $("designImages")?.addEventListener("change", async event => {
     const img = new Image();
     img.src = url;
     await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
-    if (img.complete && img.naturalWidth) uploadedDesignImages.push(img);
+    if (img.complete && img.naturalWidth) {
+      userUploadedDesignImages.push(img);
+      uploadedDesignImages.push(img);
+    }
     if (preview) {
       const item = document.createElement("div"); item.className = "image-preview-item";
       const thumb = document.createElement("img"); thumb.src = url; thumb.alt = file.name;
@@ -1105,5 +1305,5 @@ $("designImages")?.addEventListener("change", async event => {
       item.append(thumb, name); preview.appendChild(item);
     }
   }
-  notify(`${uploadedDesignImages.length} image${uploadedDesignImages.length===1?"":"s"} ready to use.`);
+  notify(`${userUploadedDesignImages.length} uploaded image${userUploadedDesignImages.length===1?"":"s"} ready. Crese can also search Pixabay and Openverse automatically.`);
 });

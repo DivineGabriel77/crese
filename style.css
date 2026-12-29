@@ -274,6 +274,15 @@ nav a, .nav-button {
   box-shadow: 0 0 0 3px #7048f510;
 }
 
+
+.voice-row { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:12px; }
+.voice-button { display:inline-flex; align-items:center; justify-content:center; gap:9px; border:1px solid #d9cff8; border-radius:999px; padding:10px 16px; background:#f5f1ff; color:#5935df; font-size:12px; font-weight:800; transition:.2s; }
+.voice-button:hover { background:#eee8ff; transform:translateY(-1px); }
+.voice-button:disabled { opacity:.55; cursor:not-allowed; transform:none; }
+.voice-button.listening { background:#fff0f1; border-color:#f2a7b0; color:#bd344a; box-shadow:0 0 0 4px #fbe3e7; }
+.voice-icon { font-size:16px; }
+.voice-status { color:#898796; font-size:11px; }
+
 .prompt-footer {
   display: flex;
   justify-content: space-between;

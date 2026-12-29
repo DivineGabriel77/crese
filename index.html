@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#7048f5">
-  <title>Crese — Create Anything Visual</title>
+  <title>Crese — Graphic Design Maker</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
@@ -156,7 +156,7 @@
       <div class="splash-logo">C</div>
       <div class="splash-brand">crese</div>
       <div class="splash-tagline">
-        Imagine it. Crese creates it.
+        Your ideas, beautifully designed.
       </div>
 
       <div class="splash-loader">
@@ -192,17 +192,17 @@
 
     <section class="hero">
       <div class="hero-tag">
-        <span></span> YOUR INSTANT CREATIVE SPACE
+        <span></span> YOUR GRAPHIC DESIGN WORKSPACE
       </div>
 
       <h1>
-        Imagine it.<br>
-        <span>Crese creates it.</span>
+        Create beautiful graphics.<br>
+        <span>Make your ideas visible.</span>
       </h1>
 
       <p>
-        Describe the visual you want. Crese composes it in your browser.
-        Need a change? Just tell us.
+        Create flyers, social posts, invitations, menus and other graphic designs.
+        Describe your idea, add your images and refine the result.
       </p>
 
       <a href="#create" class="hero-link">
@@ -224,10 +224,10 @@
     </section>
 
     <section class="create-section" id="create">
-      <div class="section-kicker">THE CRESE GENERATOR</div>
-      <h2>What are we creating today?</h2>
+      <div class="section-kicker">THE CRESE GRAPHIC DESIGN MAKER</div>
+      <h2>What graphic do you want to create?</h2>
       <p class="section-subtitle">
-        Tell Crese what you have in mind. Be as detailed as you like.
+        Choose a design type, describe the look you want and add your own images.
       </p>
 
       <div class="generator-card">
@@ -236,14 +236,14 @@
             <span class="sparkle">✦</span>
             <div>
               <strong>Your creative brief</strong>
-              <small>One description is all you need.</small>
+              <small>Your idea, your images, your design.</small>
             </div>
           </div>
 
           <span class="private-label">YOUR IDEA, YOUR DESIGN</span>
         </div>
 
-        <label for="designType">WHAT DO YOU WANT TO CREATE?</label>
+        <label for="designType">CHOOSE A GRAPHIC DESIGN TYPE</label>
 
         <select id="designType">
           <option value="Business flyer">Business flyer</option>
@@ -259,27 +259,28 @@
           <option value="Product advertisement">Product advertisement</option>
           <option value="Business card">Business card</option>
           <option value="Logo concept">Logo concept</option>
-          <option value="Instagram carousel">Instagram carousel cover</option>
+          <option value="Instagram carousel">Instagram carousel</option>
+          <option value="Social media post">Social media post</option>
           <option value="Facebook cover">Facebook cover</option>
           <option value="Podcast cover">Podcast cover</option>
           <option value="Book cover">Book cover</option>
           <option value="Website banner">Website banner</option>
           <option value="Price list">Price list</option>
           <option value="Certificate">Certificate</option>
-          <option value="Custom graphic design">Something else</option>
+          <option value="Custom graphic design">Other graphic design</option>
         </select>
 
-        <label for="prompt">DESCRIBE THE DESIGN YOU WANT</label>
+        <label for="prompt">DESCRIBE THE GRAPHIC DESIGN YOU WANT</label>
 
         <textarea
           id="prompt"
           rows="5"
           maxlength="2000"
-          placeholder="Example: Create a premium YouTube thumbnail about the rise of Cristiano Ronaldo. Use a dramatic football stadium background, powerful lighting, bold white and gold typography, and a professional cinematic composition."
+          placeholder="Example: Design a premium bakery flyer with a soft blush-pink background, elegant lettering, beautiful cake photos, a clear services section and visible contact details."
         ></textarea>
 
         <div class="prompt-footer">
-          <span>✦ Be specific about colours, text, images and style.</span>
+          <span>✦ Describe your layout, colours, wording, photos and style.</span>
           <span id="charCount">0 / 2000</span>
         </div>
 
@@ -291,7 +292,7 @@
             <span class="upload-browse">Choose images</span>
           </label>
           <div id="imagePreviewList" class="image-preview-list" aria-live="polite"></div>
-          <small class="upload-hint">PNG, JPG or WEBP · Add up to 6 images; the first is used as the main visual.</small>
+          <small class="upload-hint">PNG, JPG or WEBP · Add up to 6 images. If you do not upload photos, Crese searches Pixabay and Openverse for matching images.</small>
         </div>
 
         <div class="settings-row">
@@ -319,7 +320,7 @@
         </button>
 
         <p class="secure-note">
-          Crese renders designs directly in your browser. No image-generation API is required.
+          Crese creates graphic layouts in your browser and finds matching free-to-use images from Pixabay and Openverse.
         </p>
       </div>
     </section>
@@ -347,6 +348,8 @@
             class="hidden"
           >
         </div>
+
+        <div id="imageSourceCredits" class="image-source-credits hidden" aria-live="polite"></div>
 
         <div class="result-actions" id="resultActions">
           <button class="download-button" id="downloadBtn">
@@ -426,7 +429,7 @@
     <a class="brand" href="#">
       <span class="brand-icon">C</span> crese
     </a>
-    <span>Ideas deserve beautiful visuals.</span>
+    <span>Made for beautiful graphic designs.</span>
     <span>© 2026 Crese</span>
   </footer>
 

@@ -1,4 +1,3 @@
-
 /* =========================================================
    CRESE — PROFESSIONAL GRAPHIC DESIGN MAKER
    Pure JavaScript + Canvas. No AI. No image-generation API.
@@ -16,6 +15,24 @@ let currentDesign = null;
 let isWorking = false;
 
 const $ = id => document.getElementById(id);
+const API_URL = String(window.CRESE_API_URL || "").replace(/\/$/, "");
+
+async function apiRequest(path, options = {}) {
+  if (!API_URL) throw new Error("Crese API URL is not configured.");
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.detail || `API request failed (${response.status}).`);
+  return data;
+}
+
+function readLocalCreations() {
+  try { return JSON.parse(localStorage.getItem("crese_creations") || "[]"); }
+  catch (_) { return []; }
+}
+
 
 const FONT_DISPLAY = 'Arial, Helvetica, sans-serif';
 const FONT_BODY = 'Arial, Helvetica, sans-serif';
@@ -720,6 +737,8 @@ async function generateDesign() {
       image: currentImage,
       prompt: currentPrompt,
       type: currentType,
+      ratio: currentRatio,
+      design: currentDesign,
       created: new Date().toISOString()
     });
 
@@ -767,6 +786,8 @@ async function correctDesign() {
       image: currentImage,
       prompt: currentPrompt,
       type: currentType,
+      ratio: currentRatio,
+      design: currentDesign,
       created: new Date().toISOString()
     });
 
@@ -795,57 +816,94 @@ function downloadDesign() {
 }
 
 function saveCreation(item) {
+  // Save locally first so creation never depends on backend availability.
   try {
-    let projects = JSON.parse(localStorage.getItem("crese_creations") || "[]");
+    let projects = readLocalCreations();
     projects = projects.filter(p => p.id !== item.id);
     projects.unshift(item);
-
-    // Limit local browser storage usage.
-    localStorage.setItem(
-      "crese_creations",
-      JSON.stringify(projects.slice(0, 10))
-    );
+    localStorage.setItem("crese_creations", JSON.stringify(projects.slice(0, 10)));
   } catch (error) {
     console.warn("Local save failed:", error);
     notify("Design created, but browser storage is full.");
   }
+
+  // Sync a copy to the API in the background. A sync failure never blocks creation.
+  if (API_URL) {
+    apiRequest("/api/designs", {
+      method: "POST",
+      body: JSON.stringify({
+        title: (item.design?.headline || item.prompt || "Untitled design").slice(0, 200),
+        design_type: item.type || "Graphic Design",
+        prompt: item.prompt || "",
+        aspect_ratio: item.ratio || currentRatio || "landscape",
+        design_data: { image: item.image, design: item.design || null }
+      })
+    }).then(result => {
+      item.remoteId = result.id;
+      try {
+        const projects = readLocalCreations().map(p => p.id === item.id ? { ...p, remoteId: result.id } : p);
+        localStorage.setItem("crese_creations", JSON.stringify(projects));
+      } catch (_) {}
+    }).catch(error => console.warn("Crese cloud sync unavailable; local copy is safe:", error.message));
+  }
 }
 
-function showProjects() {
+async function showProjects() {
   const section = $("projectsSection");
   const grid = $("projectsGrid");
-
   if (!section || !grid) return;
 
   section.classList.remove("hidden");
   $("resultSection")?.classList.add("hidden");
   $("create")?.classList.add("hidden");
+  grid.innerHTML = "<p>Loading your creations...</p>";
 
-  let projects = [];
-  try {
-    projects = JSON.parse(localStorage.getItem("crese_creations") || "[]");
-  } catch (_) {}
+  let projects = readLocalCreations();
+
+  // Retrieve saved records from the API when available; keep local designs usable offline.
+  if (API_URL) {
+    try {
+      const response = await apiRequest("/api/designs");
+      const remote = await Promise.all((response.designs || []).slice(0, 30).map(async record => {
+        try {
+          const full = await apiRequest(`/api/designs/${encodeURIComponent(record.id)}`);
+          return {
+            id: record.id,
+            image: full.design_data?.image || "",
+            design: full.design_data?.design || null,
+            prompt: full.prompt || "",
+            type: full.design_type || "Crese design",
+            ratio: full.aspect_ratio || "landscape",
+            created: full.created_at || record.created_at,
+            remoteId: record.id
+          };
+        } catch (_) { return null; }
+      }));
+      const remoteProjects = remote.filter(p => p && p.image);
+      const seen = new Set(projects.map(p => p.remoteId || p.id));
+      projects = [...projects, ...remoteProjects.filter(p => !seen.has(p.id))];
+    } catch (error) {
+      console.warn("Could not load remote creations:", error.message);
+    }
+  }
 
   if (!projects.length) {
     grid.innerHTML = "<p>You haven't created any designs yet.</p>";
   } else {
     grid.innerHTML = projects.map((p, index) => `
       <article class="project-item">
-        <img src="${escapeHTML(p.image)}" alt="Saved Crese design ${index + 1}">
+        ${p.image ? `<img src="${escapeHTML(p.image)}" alt="Saved Crese design ${index + 1}">` : ""}
         <div>${escapeHTML(p.type || "Crese design")}</div>
         <button type="button" data-open-project="${index}">Open design</button>
       </article>
     `).join("");
 
     grid.querySelectorAll("[data-open-project]").forEach(button => {
-      button.addEventListener("click", () => {
-        const item = projects[Number(button.dataset.openProject)];
-        openSavedDesign(item);
-      });
+      button.addEventListener("click", () => openSavedDesign(projects[Number(button.dataset.openProject)]));
     });
   }
 
-  section.scrollIntoView({ behavior:"smooth" });
+  section.scrollIntoView({ behavior: "smooth" });
 }
 
 function openSavedDesign(item) {
@@ -855,15 +913,18 @@ function openSavedDesign(item) {
   currentDesignId = item.id;
 
   // Reconstruct design settings for editing when available.
-  currentDesign = makeDesign(
+  currentRatio = item.ratio || currentRatio || "landscape";
+  currentDesign = item.design || makeDesign(
     item.prompt || "",
     item.type || "Graphic Design",
     currentRatio,
     "high"
   );
 
-  $("resultImage").src = currentImage;
-  $("resultImage").classList.remove("hidden");
+  if ($("resultImage")) {
+    $("resultImage").src = currentImage;
+    $("resultImage").classList.remove("hidden");
+  }
   $("resultSection")?.classList.remove("hidden");
   $("resultActions")?.classList.remove("hidden");
   $("correctionBox")?.classList.remove("hidden");

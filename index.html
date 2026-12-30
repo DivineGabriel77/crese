@@ -418,23 +418,6 @@
   <script>
     window.CRESE_API_URL = "https://crese.onrender.com"; // Change only if your API has a different public URL.
 
-    // Reliable click bridge: this is registered by the HTML itself, so the
-    // button always responds and reports clearly if app.js failed to load.
-    document.addEventListener("click", function (event) {
-      const button = event.target && event.target.closest ? event.target.closest("#generateBtn") : null;
-      if (!button) return;
-      event.preventDefault();
-      if (typeof window.creseGenerateDesign !== "function") {
-        const message = "Crese's design engine did not load. Check that app.js is uploaded beside index.html with the exact filename app.js, then redeploy.";
-        const toast = document.getElementById("toast");
-        if (toast) { toast.textContent = message; toast.classList.add("show"); }
-        else window.alert(message);
-        console.error(message);
-        return;
-      }
-      window.creseGenerateDesign(event);
-    }, true);
-
     // Show splash briefly, then reveal the app.
     (function () {
       const splash = document.getElementById("creseSplash");
@@ -457,7 +440,7 @@
     })();
   </script>
 
-  <script src="app.js?v=crese-button-bridge-20261230-3" defer></script>
+  <script src="app.js?v=crese-image-preview-20261230-4" defer></script>
 
 </body>
 </html>

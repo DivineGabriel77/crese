@@ -826,7 +826,31 @@ function sceneFont(family) {
   if (family === "serif") return "Georgia, 'Times New Roman', serif";
   if (family === "display") return "'Arial Black', Impact, sans-serif";
   if (family === "mono") return "'Courier New', monospace";
-  return "Arial, Helvetica, sans-serif";
+  return "'DM Sans', Arial, Helvetica, sans-serif";
+}
+
+function wrapSceneText(ctx, value, maxWidth, maxLines) {
+  const words = String(value || "").trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (ctx.measureText(candidate).width <= maxWidth || !line) {
+      line = candidate;
+    } else {
+      lines.push(line);
+      line = word;
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  const consumed = lines.join(" ").split(/\s+/).length;
+  if (consumed < words.length && lines.length) {
+    let last = lines[lines.length - 1];
+    while (last && ctx.measureText(`${last}…`).width > maxWidth) last = last.slice(0, -1).trimEnd();
+    lines[lines.length - 1] = `${last}…`;
+  }
+  return lines;
 }
 
 function sceneImage(ctx, d, el, x, y, w, h, radius) {
@@ -906,22 +930,49 @@ function drawSceneElement(ctx, d, el, w, h) {
     let text = key ? (d.content?.[key] || "") : (el.text || "");
     if (!text) { ctx.restore(); return; }
     if (el.text_transform === "uppercase") text = text.toLocaleUpperCase();
-    const fontSize = Math.max(10, side * (el.font_size || .03));
     const weight = el.font_weight || "600";
     const family = sceneFont(el.font_family);
+    const padding = Math.max(2, side * .006);
+    const maxWidth = Math.max(8, ew - padding * 2);
+    const maxLines = Math.max(1, Math.min(6, el.max_lines || 3));
+    const minFont = Math.max(9, side * .012);
+    let fontSize = Math.max(minFont, side * (el.font_size || .03));
+    let lines = [];
+    let lineHeight = fontSize * 1.16;
+    // Fit the full supplied copy to its allocated box instead of allowing
+    // headlines, addresses or event details to spill outside the design.
+    for (let attempt = 0; attempt < 18; attempt++) {
+      ctx.font = `${weight} ${fontSize}px ${family}`;
+      lines = wrapSceneText(ctx, text, maxWidth, maxLines);
+      lineHeight = fontSize * 1.16;
+      if (lines.length * lineHeight <= Math.max(lineHeight, eh - padding * 2) || fontSize <= minFont) break;
+      fontSize = Math.max(minFont, fontSize * .92);
+    }
     ctx.font = `${weight} ${fontSize}px ${family}`;
     ctx.fillStyle = el.color || d.palette.text;
     ctx.textAlign = el.align || "left";
-    ctx.textBaseline = el.vertical_align === "middle" ? "middle" : el.vertical_align === "bottom" ? "bottom" : "top";
-    const padding = Math.max(0, side * .004);
-    const maxWidth = Math.max(8, ew - padding * 2);
-    const lines = wrapLines(ctx, text, maxWidth, el.max_lines || 3);
-    const lineHeight = fontSize * 1.18;
-    let startY = y + padding;
-    if (el.vertical_align === "middle") startY = y + (eh - lines.length * lineHeight) / 2;
-    if (el.vertical_align === "bottom") startY = y + eh - lines.length * lineHeight - padding;
+    ctx.textBaseline = "top";
+    if (el.shadow) {
+      ctx.shadowColor = "rgba(0,0,0,.24)";
+      ctx.shadowBlur = Math.max(2, fontSize * .12);
+      ctx.shadowOffsetY = Math.max(1, fontSize * .045);
+    }
     const drawX = el.align === "center" ? x + ew / 2 : el.align === "right" ? x + ew - padding : x + padding;
-    lines.forEach((lineText, index) => ctx.fillText(lineText, drawX, startY + index * lineHeight, maxWidth));
+    let startY = y + padding;
+    if (el.vertical_align === "middle") startY = y + Math.max(padding, (eh - lines.length * lineHeight) / 2);
+    if (el.vertical_align === "bottom") startY = y + Math.max(padding, eh - lines.length * lineHeight - padding);
+    const tracking = Math.max(-1, Math.min(8, Number(el.letter_spacing) || 0)) * (side / 1000);
+    lines.forEach((lineText, index) => {
+      if (!tracking) {
+        ctx.fillText(lineText, drawX, startY + index * lineHeight, maxWidth);
+      } else {
+        const chars = [...lineText];
+        const widths = chars.map(char => ctx.measureText(char).width);
+        const total = widths.reduce((sum, value) => sum + value, 0) + tracking * Math.max(0, chars.length - 1);
+        let cursor = el.align === "center" ? drawX - total / 2 : el.align === "right" ? drawX - total : drawX;
+        chars.forEach((char, i) => { ctx.fillText(char, cursor, startY + index * lineHeight); cursor += widths[i] + tracking; });
+      }
+    });
   }
   ctx.restore();
 }
@@ -938,6 +989,12 @@ function drawSceneComposition(ctx, w, h, d) {
   glow.addColorStop(0, (p.accent || "#7048f5") + "24");
   glow.addColorStop(1, (p.bg || "#f4efe6") + "00");
   ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  // A restrained edge vignette adds depth while keeping the centre crisp.
+  const vignette = ctx.createRadialGradient(w * .5, h * .48, Math.min(w, h) * .2, w * .5, h * .48, Math.max(w, h) * .78);
+  vignette.addColorStop(0, "rgba(0,0,0,0)");
+  vignette.addColorStop(1, "rgba(0,0,0,.075)");
+  ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, w, h);
   for (const element of (d.scene || [])) drawSceneElement(ctx, d, element, w, h);
 }

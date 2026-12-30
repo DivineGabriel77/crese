@@ -1,7 +1,8 @@
+
 /* =========================================================
    CRESE — GRAPHIC DESIGN MAKER
-   Pure JavaScript + Canvas. No AI. No image-generation API.
-   Local rendering, multiple art-directed design systems.
+   Gemini interprets briefs; Crese Canvas composes the actual artwork.
+   No AI image or video generation. Openverse supplies optional photos.
    ========================================================= */
 
 "use strict";
@@ -29,6 +30,46 @@ async function apiRequest(path, options = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.detail || `API request failed (${response.status}).`);
   return data;
+}
+
+async function interpretBrief(prompt) {
+  const result = await apiRequest("/api/interpret", { method: "POST", body: JSON.stringify({ prompt }) });
+  if (!result.plan) throw new Error("Crese could not interpret this description. Please try again.");
+  return result.plan;
+}
+
+async function interpretCorrection(instruction, design) {
+  const safeDesign = {
+    family: design.family, content: design.content, palette: design.palette,
+    style: design.style || "", mood: design.mood || "", visual_motif: design.visual_motif || "",
+    layout_direction: design.layout_direction || "centered", text_alignment: design.text_alignment || "center",
+    image_placement: design.image_placement || "none", image_search_terms: design.image_search_terms || [],
+    design_notes: design.design_notes || ""
+  };
+  const result = await apiRequest("/api/refine", { method: "POST", body: JSON.stringify({ instruction, current_design: safeDesign }) });
+  if (!result.plan) throw new Error("Crese could not interpret that correction. Please try again.");
+  return result.plan;
+}
+
+function applyInterpretation(design, plan) {
+  design.family = plan.family || design.family || "poster";
+  design.content = plan.content || design.content || {};
+  const familyLabels = { church:"CHURCH PROGRAMME", story:"SOCIAL STORY", flyer:"SPECIAL EVENT", thumbnail:"FEATURED VIDEO", business:"BUSINESS CARD", logo:"BRAND IDENTITY", cover:"SPECIAL INVITATION", product:"FEATURED PRODUCT", banner:"FEATURED", poster:"EVENT" };
+  design.content.category = familyLabels[design.family] || "GRAPHIC DESIGN";
+  design.headline = design.content.headline || "YOUR DESIGN";
+  design.description = design.content.subtitle || design.content.message || "";
+  design.palette = plan.palette || design.palette;
+  design.style = plan.style || "";
+  design.mood = plan.mood || "";
+  design.visual_motif = plan.visual_motif || "";
+  design.layout_direction = plan.layout_direction || "centered";
+  design.text_alignment = plan.text_alignment || "center";
+  design.image_placement = plan.image_placement || "none";
+  design.image_search_terms = Array.isArray(plan.image_search_terms) ? plan.image_search_terms : [];
+  design.design_notes = plan.design_notes || "";
+  design.needs_clarification = Boolean(plan.needs_clarification);
+  design.clarification_question = plan.clarification_question || "";
+  return design;
 }
 
 function readLocalCreations() {
@@ -483,6 +524,11 @@ function drawPosterLayout(ctx, w, h, d) {
     ctx.fillText(content.contact, margin + side * 0.025, h * 0.79 + side * 0.032);
   }
 
+  if (content.price || content.call_to_action || content.small_print) {
+    const extras = [content.price, content.call_to_action].filter(Boolean).join("  •  ");
+    if (extras) drawWrapped(ctx, extras, margin, h * 0.88, w - margin * 2, side * 0.022, p.accent, 700, 2);
+    if (content.small_print) drawWrapped(ctx, content.small_print, margin, h * 0.94, w - margin * 2, side * 0.014, p.muted, 400, 1);
+  }
   drawFooter(ctx, w, h, margin, p, content, side * 0.022);
 }
 
@@ -757,6 +803,8 @@ function drawChurchProgramLayout(ctx,w,h,d) {
     drawWrapped(ctx,d.content.address,w*.13,h*.795,w*.74,Math.min(w,h)*.022,"#5b4b3e",600,2);
   }
   if(d.content.contact) drawWrapped(ctx,d.content.contact,w*.16,h*.88,w*.68,Math.min(w,h)*.019,"#5b4b3e",600,1);
+  const churchExtra = [d.content.price, d.content.call_to_action].filter(Boolean).join("  •  ");
+  if(churchExtra) drawWrapped(ctx,churchExtra,w*.13,h*.925,w*.74,Math.min(w,h)*.018,accent,700,1);
   ctx.textAlign="left";
 }
 
@@ -782,7 +830,11 @@ function renderDesign(d) {
       drawStoryLayout(ctx, w, h, d);
       break;
     case "flyer":
+    case "product":
       drawFlyerLayout(ctx, w, h, d);
+      break;
+    case "banner":
+      drawPosterLayout(ctx, w, h, d);
       break;
     case "thumbnail":
       drawThumbnailLayout(ctx, w, h, d);
@@ -810,25 +862,16 @@ function renderDesign(d) {
   return canvas.toDataURL("image/png");
 }
 
-function makeDesign(prompt, type, ratio, quality) {
+function makeDesign(prompt, type, ratio, quality, interpretation) {
   const seed = hashString(prompt + type);
-  const content = extractContent(prompt, type);
-  const family = detectDesignType(type, prompt);
-
-  return {
-    id: `crese-${Date.now()}`,
-    prompt,
-    type,
-    ratio,
-    quality,
-    seed,
-    family,
-    content,
-    headline: content.headline,
-    description: content.subtitle,
-    palette: choosePalette(prompt),
-    uploadedImages: uploadedDesignImages
+  const fallbackContent = extractContent(prompt, type);
+  const family = interpretation?.family || detectDesignType(type, prompt);
+  const design = {
+    id: `crese-${Date.now()}`, prompt, type, ratio, quality, seed, family,
+    content: fallbackContent, headline: fallbackContent.headline, description: fallbackContent.subtitle,
+    palette: choosePalette(prompt), uploadedImages: uploadedDesignImages
   };
+  return interpretation ? applyInterpretation(design, interpretation) : design;
 }
 
 function updatePalette(design, instruction) {
@@ -1000,7 +1043,7 @@ async function generateDesign() {
   $("correctionBox")?.classList.add("hidden");
   $("resultStatus").textContent = "Creating";
 
-  setLoading(true, userUploadedDesignImages.length ? "Composing your design..." : "Searching Openverse for matching images...");
+  setLoading(true, "Understanding your design description...");
 
   // Yield once so the loading indicator appears.
   await new Promise(resolve => requestAnimationFrame(resolve));
@@ -1010,20 +1053,27 @@ async function generateDesign() {
   try {
     uploadedDesignImages = [...userUploadedDesignImages];
     fetchedImageCredits = [];
+    const interpretation = await interpretBrief(prompt);
+    if (["church", "story", "flyer", "cover"].includes(interpretation.family) && currentRatio === "landscape") {
+      currentRatio = "portrait";
+      if ($("aspectRatio")) $("aspectRatio").value = "portrait";
+    }
+    if (interpretation.needs_clarification && interpretation.clarification_question) {
+      notify(interpretation.clarification_question);
+    }
     if (uploadedDesignImages.length < 6) {
-      try {
-        const freeImages = await fetchFreeVisuals(prompt, 6 - uploadedDesignImages.length);
-        uploadedDesignImages = [...uploadedDesignImages, ...freeImages].slice(0, 6);
-      } catch (imageError) {
-        console.warn("Openverse image search unavailable:", imageError);
+      const searchTerms = interpretation.image_search_terms || [];
+      const imageQuery = searchTerms.length ? searchTerms.join(" ") : getVisualSearchQuery(prompt);
+      if (imageQuery) {
+        try {
+          const freeImages = await fetchFreeVisuals(imageQuery, 6 - uploadedDesignImages.length);
+          uploadedDesignImages = [...uploadedDesignImages, ...freeImages].slice(0, 6);
+        } catch (imageError) {
+          console.warn("Openverse image search unavailable:", imageError);
+        }
       }
     }
-    currentDesign = makeDesign(
-      prompt,
-      currentType,
-      currentRatio,
-      quality
-    );
+    currentDesign = makeDesign(prompt, currentType, currentRatio, quality, interpretation);
 
     currentImage = renderDesign(currentDesign);
     currentDesignId = currentDesign.id;
@@ -1076,7 +1126,9 @@ async function correctDesign() {
   await new Promise(resolve => requestAnimationFrame(resolve));
 
   try {
-    currentDesign = applyCorrection(currentDesign, correction);
+    const revisedPlan = await interpretCorrection(correction, currentDesign);
+    currentDesign = applyInterpretation(currentDesign, revisedPlan);
+    currentDesign.prompt = `${currentPrompt}\n\nRevision: ${correction}`;
     currentImage = renderDesign(currentDesign);
 
     $("resultImage").src = currentImage;

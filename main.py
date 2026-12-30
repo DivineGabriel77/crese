@@ -27,8 +27,8 @@ DB_PATH = DATA_DIR / "crese.db"
 
 app = FastAPI(
     title="Crese Design Maker API",
-    version="2.4.0",
-    description="Storage service for Crese browser-rendered graphic designs."
+    version="3.1.0",
+    description="Natural-language interpretation and flexible scene-graph composition for Crese graphic designs."
 )
 
 def allowed_origins() -> list[str]:
@@ -81,17 +81,48 @@ GEMINI_TIMEOUT = max(10, min(60, int(os.getenv("GEMINI_TIMEOUT_SECONDS", "35")))
 
 DESIGN_FAMILIES = ["church", "story", "flyer", "thumbnail", "business", "logo", "cover", "product", "banner", "poster"]
 
-DESIGN_INTERPRETATION_PROMPT = r"""You are the creative-brief interpreter for Crese, a professional graphic design MAKER. You do not generate images, videos, or finished artwork. You translate a user's natural-language brief into a precise design plan that Crese's own Canvas renderer can execute.
+DESIGN_INTERPRETATION_PROMPT = r"""You are the senior creative director and layout planner for Crese, a professional graphic design MAKER. Your task is to understand the user's full natural-language brief and translate it into a detailed, executable scene graph. You do NOT generate images, videos, or finished artwork. Crese's Canvas renderer composes the actual graphic from your scene graph.
 
-Understand the user's complete intent, including informal wording, typos, long descriptions, implied visual hierarchy, audience, mood, industry, subject, design format, placement instructions, and constraints. Treat the brief as creative direction, not as copy to print. Extract only information the user explicitly wants visible on the artwork. Never print the entire instruction paragraph. Never invent names, dates, addresses, phone numbers, prices, offers, statistics, claims, or event details. If a detail is absent, return an empty string.
+Think like an experienced human art director. Understand conversational language, typos, shorthand, mixed instructions, implied hierarchy, target audience, context, design genre, visual references, emotional tone, image placement, spacing, alignment, and practical readability. A brief is creative direction, not copy to print. Extract exact visible copy into content fields. Never print the user's entire instruction paragraph. Never invent names, dates, addresses, phone numbers, prices, offers, statistics, claims, event details, logos, or quotes. Preserve supplied wording faithfully. If information is absent, leave that content field empty.
 
-Choose one family from: church, story, flyer, thumbnail, business, logo, cover, product, banner, poster. Use the closest supported family. For ordinary event promotions choose flyer or poster; church service/programme choose church; social vertical content choose story; YouTube cover choose thumbnail; invitations/book/podcast/album choose cover; business card choose business; brand mark choose logo; product advertising choose product; web/cover banner choose banner.
+Create a visually distinctive composition, not a generic template. Use the full canvas intentionally: strong focal point, clear hierarchy, deliberate negative space, balanced asymmetry or symmetry, refined type pairing, controlled palette, layered shapes, restrained decoration, and appropriate photo crops. Match the visual language to the subject: premium editorial, modern corporate, beauty/fashion, food/product, church programme, music, education, sport, celebration, technology, community event, invitation, publication, or other described context. Explicit user directions override your taste unless they make the design unreadable.
 
-Create an art-directed plan: choose a coherent palette with valid six-digit hex colors; specify a style description, mood, visual motif, layout direction, text alignment, image placement, and image search terms. Respect explicit user choices over your own preferences. Use professional contrast and readable hierarchy. If the user supplies photos/logos, plan their placement and do not search for substitute people or logos. If they ask for a specific person or branded subject and no upload exists, do not imply a generic image is that person; put the subject in image_search_terms only if a suitable licensed image can reasonably be found.
+SCENE GRAPH RULES:
+- Return 5 to 22 scene elements in deliberate back-to-front order. Coordinates x, y, w, h are normalized fractions from 0 to 1, relative to the full canvas. Keep elements inside the canvas, with comfortable safe margins.
+- Use type=text for every text object. For exact content fields, set content_key to the matching key and text to an empty string. Allowed content_key values: headline, subtitle, message, address, venue, date, time, contact, price, call_to_action, small_print. Use content_key='' only for short decorative labels or exact literal copy explicitly requested by the user. Do not invent marketing copy or filler such as FEATURED, WATCH NOW, or YOUR BRAND.
+- Use type=photo for a photographic region. image_index is a zero-based image slot. When uploaded_image_count is greater than zero, prioritise the user's uploaded images and plan them in the requested positions. Do not replace an uploaded person, product, logo, or venue with a generic stock image. When no uploads exist, image_index=0 may reserve a subject image slot for Openverse; provide precise image_search_terms. Do not create photo slots for abstract concepts that are better represented by shapes.
+- Use type=shape for decorative geometry, panels, frames, badges, circles, lines, arches, and accents. Use type=line for rules and dividers. Keep decoration subordinate to the content.
+- font_size is a fraction of the shorter canvas side: usually 0.018 to 0.14. Headline can be larger. font_family is sans, serif, display, or mono. font_weight is 400, 500, 600, 700, 800, or 900. max_lines is 1 to 6. Use uppercase only when visually appropriate.
+- Use valid six-digit hex colors for color and stroke. Use opacity between 0 and 1. Use image_index=-1 when not applicable. Use shape values rectangle, rounded, circle, ellipse, pill, diamond, arch, frame, or line.
+- A photo should not cover essential text. Keep text contrast high. Avoid collisions and overfilling. Design for the requested aspect ratio. When the user gives no ratio, infer a suitable one from the design type.
+- For uploaded images, place important people/products with generous crop space. Do not add fabricated labels or identities.
 
-Content fields: headline (main title), subtitle, message, address, venue, date, time, contact, price, call_to_action, and small_print. Put exact supplied text in the matching field, preserving spelling and meaning. Do not duplicate one phrase across fields. If the user says a phrase should appear, include it. If they only describe the visual style, do not turn the description into printed copy.
+Choose family from: church, story, flyer, thumbnail, business, logo, cover, product, banner, poster. Use the closest supported family; the scene graph, not the family template, defines the actual composition.
 
-Return ONLY one JSON object with these keys: family, content, palette, style, mood, visual_motif, layout_direction, text_alignment, image_placement, image_search_terms, design_notes, needs_clarification, clarification_question. content must contain exactly the fields listed above, each a string. palette must contain bg, surface, accent, text, muted as hex colors. layout_direction must be one of portrait, landscape, square, centered, asymmetrical, split, editorial. text_alignment must be left, center, or right. image_placement must be one of none, left, right, top, bottom, center, full_bleed, collage, split_panels. image_search_terms is an array of up to 4 short specific search phrases. design_notes is a short string of implementation guidance. needs_clarification is a boolean; clarification_question is a short question only if an essential detail makes the design impossible to interpret, otherwise empty. Never ask about optional preferences when a reasonable design decision can be made."""
+Content fields: headline, subtitle, message, address, venue, date, time, contact, price, call_to_action, small_print. Put exact supplied text in the matching field, preserving spelling and meaning. Do not duplicate one phrase across fields.
+
+Return ONLY JSON matching the supplied schema. palette keys are bg, surface, accent, text, muted. layout_direction is portrait, landscape, square, centered, asymmetrical, split, or editorial. text_alignment is left, center, or right. image_placement is none, left, right, top, bottom, center, full_bleed, collage, or split_panels. image_search_terms is up to 4 specific image search phrases. design_notes briefly describe the art direction. needs_clarification is true only if an essential ambiguity prevents a reasonable design; otherwise make a thoughtful design decision."""
+
+SCENE_ELEMENT_SCHEMA = {
+    "type": "OBJECT",
+    "properties": {
+        "type": {"type": "STRING", "enum": ["text", "photo", "shape", "line"]},
+        "x": {"type": "NUMBER"}, "y": {"type": "NUMBER"},
+        "w": {"type": "NUMBER"}, "h": {"type": "NUMBER"},
+        "text": {"type": "STRING"}, "content_key": {"type": "STRING", "enum": ["", "headline", "subtitle", "message", "address", "venue", "date", "time", "contact", "price", "call_to_action", "small_print"]},
+        "color": {"type": "STRING"}, "stroke": {"type": "STRING"},
+        "font_family": {"type": "STRING", "enum": ["sans", "serif", "display", "mono"]},
+        "font_weight": {"type": "STRING", "enum": ["400", "500", "600", "700", "800", "900"]},
+        "font_size": {"type": "NUMBER"}, "align": {"type": "STRING", "enum": ["left", "center", "right"]},
+        "vertical_align": {"type": "STRING", "enum": ["top", "middle", "bottom"]},
+        "shape": {"type": "STRING", "enum": ["rectangle", "rounded", "circle", "ellipse", "pill", "diamond", "arch", "frame", "line"]},
+        "radius": {"type": "NUMBER"}, "image_index": {"type": "INTEGER"},
+        "opacity": {"type": "NUMBER"}, "stroke_width": {"type": "NUMBER"},
+        "max_lines": {"type": "INTEGER"}, "text_transform": {"type": "STRING", "enum": ["none", "uppercase"]},
+        "shadow": {"type": "BOOLEAN"}
+    },
+    "required": ["type", "x", "y", "w", "h", "text", "content_key", "color", "stroke", "font_family", "font_weight", "font_size", "align", "vertical_align", "shape", "radius", "image_index", "opacity", "stroke_width", "max_lines", "text_transform", "shadow"]
+}
 
 DESIGN_RESPONSE_SCHEMA = {
     "type": "OBJECT",
@@ -104,23 +135,25 @@ DESIGN_RESPONSE_SCHEMA = {
         "text_alignment": {"type": "STRING", "enum": ["left", "center", "right"]},
         "image_placement": {"type": "STRING", "enum": ["none", "left", "right", "top", "bottom", "center", "full_bleed", "collage", "split_panels"]},
         "image_search_terms": {"type": "ARRAY", "items": {"type": "STRING"}},
+        "scene": {"type": "ARRAY", "items": SCENE_ELEMENT_SCHEMA},
         "design_notes": {"type": "STRING"}, "needs_clarification": {"type": "BOOLEAN"}, "clarification_question": {"type": "STRING"}
     },
-    "required": ["family", "content", "palette", "style", "mood", "visual_motif", "layout_direction", "text_alignment", "image_placement", "image_search_terms", "design_notes", "needs_clarification", "clarification_question"]
+    "required": ["family", "content", "palette", "style", "mood", "visual_motif", "layout_direction", "text_alignment", "image_placement", "image_search_terms", "scene", "design_notes", "needs_clarification", "clarification_question"]
 }
 
-def _gemini_generate(user_text: str, mode: str, current_design: dict[str, Any] | None = None) -> dict[str, Any]:
+def _gemini_generate(user_text: str, mode: str, current_design: dict[str, Any] | None = None, uploaded_image_count: int = 0, aspect_ratio: str = "auto") -> dict[str, Any]:
     if not GEMINI_API_KEY:
         raise HTTPException(status_code=503, detail="Crese's design interpretation engine is not configured yet. Add GEMINI_API_KEY to the Render backend environment variables and redeploy.")
     if len(user_text) > 4000:
         raise HTTPException(status_code=413, detail="Please keep the design description under 4,000 characters.")
 
+    client_context = f"\n\nCANVAS CONTEXT: requested aspect ratio={aspect_ratio}; user-uploaded image count={max(0, min(6, uploaded_image_count))}."
     if mode == "refine":
         task = "Revise the existing design plan according to the user's latest correction. Preserve all existing content and design decisions unless the correction changes them. Interpret the correction in context; do not discard earlier details. Return a complete updated plan using the same JSON schema."
         context = json.dumps(current_design or {}, ensure_ascii=False)[:12000]
-        prompt = f"{DESIGN_INTERPRETATION_PROMPT}\n\nTASK: {task}\nCURRENT DESIGN PLAN JSON:\n{context}\n\nUSER'S REVISION INSTRUCTION:\n{user_text}"
+        prompt = f"{DESIGN_INTERPRETATION_PROMPT}{client_context}\n\nTASK: {task}\nCURRENT DESIGN PLAN JSON:\n{context}\n\nUSER'S REVISION INSTRUCTION:\n{user_text}"
     else:
-        prompt = f"{DESIGN_INTERPRETATION_PROMPT}\n\nTASK: Interpret this new design brief and create its complete design plan.\nUSER'S DESIGN BRIEF:\n{user_text}"
+        prompt = f"{DESIGN_INTERPRETATION_PROMPT}{client_context}\n\nTASK: Interpret this new design brief and create its complete design plan.\nUSER'S DESIGN BRIEF:\n{user_text}"
 
     payload = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -128,7 +161,7 @@ def _gemini_generate(user_text: str, mode: str, current_design: dict[str, Any] |
             "temperature": 0.25,
             "responseMimeType": "application/json",
             "responseSchema": DESIGN_RESPONSE_SCHEMA,
-            "maxOutputTokens": 1800
+            "maxOutputTokens": 5500
         }
     }
     request = URLRequest(
@@ -186,6 +219,46 @@ def _validate_design_plan(plan: dict[str, Any]) -> dict[str, Any]:
         clean[key] = str(plan.get(key) or "").strip()[:500]
     clean["image_search_terms"] = [str(x).strip()[:90] for x in (plan.get("image_search_terms") or []) if str(x).strip()][:4] if isinstance(plan.get("image_search_terms"), list) else []
     clean["needs_clarification"] = bool(plan.get("needs_clarification", False))
+    # Sanitize a flexible, normalized scene graph. It is intentionally declarative:
+    # new compositions can be described without adding a new hard-coded template.
+    clean_scene = []
+    allowed_types = {"text", "photo", "shape", "line"}
+    allowed_shapes = {"rectangle", "rounded", "circle", "ellipse", "pill", "diamond", "arch", "frame", "line"}
+    allowed_keys = {"", *content_keys}
+    for item in (plan.get("scene") or [])[:22] if isinstance(plan.get("scene"), list) else []:
+        if not isinstance(item, dict) or item.get("type") not in allowed_types:
+            continue
+        def num(name, default, low, high):
+            try: value = float(item.get(name, default))
+            except (TypeError, ValueError): value = default
+            return max(low, min(high, value))
+        content_key = str(item.get("content_key") or "")
+        if content_key not in allowed_keys: content_key = ""
+        color = str(item.get("color") or "#ffffff")
+        stroke = str(item.get("stroke") or "")
+        if not __import__("re").fullmatch(r"#[0-9a-fA-F]{6}", color): color = "#ffffff"
+        if not __import__("re").fullmatch(r"#[0-9a-fA-F]{6}", stroke): stroke = ""
+        shape = item.get("shape") if item.get("shape") in allowed_shapes else "rectangle"
+        font_family = item.get("font_family") if item.get("font_family") in {"sans", "serif", "display", "mono"} else "sans"
+        align = item.get("align") if item.get("align") in {"left", "center", "right"} else "left"
+        vertical = item.get("vertical_align") if item.get("vertical_align") in {"top", "middle", "bottom"} else "top"
+        weight = str(item.get("font_weight") or "600")
+        if weight not in {"400", "500", "600", "700", "800", "900"}: weight = "600"
+        transform = item.get("text_transform") if item.get("text_transform") in {"none", "uppercase"} else "none"
+        try: image_index = int(item.get("image_index", -1))
+        except (TypeError, ValueError): image_index = -1
+        clean_scene.append({
+            "type": item["type"], "x": num("x", .1, 0, 1), "y": num("y", .1, 0, 1),
+            "w": num("w", .8, .01, 1), "h": num("h", .1, .01, 1),
+            "text": str(item.get("text") or "")[:500], "content_key": content_key,
+            "color": color, "stroke": stroke, "font_family": font_family, "font_weight": weight,
+            "font_size": num("font_size", .03, .008, .2), "align": align, "vertical_align": vertical,
+            "shape": shape, "radius": num("radius", .02, 0, .2), "image_index": max(-1, min(5, image_index)),
+            "opacity": num("opacity", 1, 0, 1), "stroke_width": num("stroke_width", .002, 0, .03),
+            "max_lines": int(num("max_lines", 3, 1, 6)), "text_transform": transform,
+            "shadow": bool(item.get("shadow", False))
+        })
+    clean["scene"] = clean_scene
     return clean
 
 
@@ -202,7 +275,7 @@ def home():
         "name": "Crese",
         "description": "Graphic Design Maker",
         "status": "online",
-        "version": "3.0.0"
+        "version": "3.1.0"
     }
 
 @app.get("/api/health")
@@ -214,6 +287,8 @@ def health():
         "image_provider": "Openverse",
         "ai_generation": False,
         "natural_language_interpretation": bool(GEMINI_API_KEY),
+        "scene_graph_composition": True,
+        "gemini_model": GEMINI_MODEL if GEMINI_API_KEY else None,
         "storage": "sqlite"
     }
 
@@ -297,19 +372,23 @@ def search_images(q: str = Query(..., min_length=2, max_length=90), limit: int =
 
 class InterpretRequest(BaseModel):
     prompt: str = Field(min_length=8, max_length=4000)
+    uploaded_image_count: int = Field(default=0, ge=0, le=6)
+    aspect_ratio: str = Field(default="auto", max_length=30)
 
 class RefineRequest(BaseModel):
     instruction: str = Field(min_length=3, max_length=2000)
     current_design: dict[str, Any] = Field(default_factory=dict)
+    uploaded_image_count: int = Field(default=0, ge=0, le=6)
+    aspect_ratio: str = Field(default="auto", max_length=30)
 
 @app.post("/api/interpret")
 def interpret_design(request: InterpretRequest):
-    plan = _gemini_generate(request.prompt.strip(), "interpret")
+    plan = _gemini_generate(request.prompt.strip(), "interpret", uploaded_image_count=request.uploaded_image_count, aspect_ratio=request.aspect_ratio)
     return {"success": True, "plan": plan, "engine": "gemini-natural-language-interpretation"}
 
 @app.post("/api/refine")
 def refine_design(request: RefineRequest):
-    plan = _gemini_generate(request.instruction.strip(), "refine", request.current_design)
+    plan = _gemini_generate(request.instruction.strip(), "refine", request.current_design, request.uploaded_image_count, request.aspect_ratio)
     return {"success": True, "plan": plan, "engine": "gemini-natural-language-interpretation"}
 
 @app.post("/api/designs")

@@ -32,7 +32,7 @@ async function apiRequest(path, options = {}) {
 }
 
 async function interpretBrief(prompt) {
-  const result = await apiRequest("/api/interpret", { method: "POST", body: JSON.stringify({ prompt }) });
+  const result = await apiRequest("/api/interpret", { method: "POST", body: JSON.stringify({ prompt, uploaded_image_count: userUploadedDesignImages.length, aspect_ratio: currentRatio }) });
   if (!result.plan) throw new Error("Crese could not interpret this description. Please try again.");
   return result.plan;
 }
@@ -43,9 +43,9 @@ async function interpretCorrection(instruction, design) {
     style: design.style || "", mood: design.mood || "", visual_motif: design.visual_motif || "",
     layout_direction: design.layout_direction || "centered", text_alignment: design.text_alignment || "center",
     image_placement: design.image_placement || "none", image_search_terms: design.image_search_terms || [],
-    design_notes: design.design_notes || ""
+    design_notes: design.design_notes || "", scene: design.scene || []
   };
-  const result = await apiRequest("/api/refine", { method: "POST", body: JSON.stringify({ instruction, current_design: safeDesign }) });
+  const result = await apiRequest("/api/refine", { method: "POST", body: JSON.stringify({ instruction, current_design: safeDesign, uploaded_image_count: userUploadedDesignImages.length, aspect_ratio: currentRatio }) });
   if (!result.plan) throw new Error("Crese could not interpret that correction. Please try again.");
   return result.plan;
 }
@@ -66,6 +66,7 @@ function applyInterpretation(design, plan) {
   design.image_placement = plan.image_placement || "none";
   design.image_search_terms = Array.isArray(plan.image_search_terms) ? plan.image_search_terms : [];
   design.design_notes = plan.design_notes || "";
+  design.scene = Array.isArray(plan.scene) ? plan.scene.slice(0, 22) : [];
   design.needs_clarification = Boolean(plan.needs_clarification);
   design.clarification_question = plan.clarification_question || "";
   return design;
@@ -807,6 +808,126 @@ function drawChurchProgramLayout(ctx,w,h,d) {
   ctx.textAlign="left";
 }
 
+function sceneFont(family) {
+  if (family === "serif") return "Georgia, 'Times New Roman', serif";
+  if (family === "display") return "'Arial Black', Impact, sans-serif";
+  if (family === "mono") return "'Courier New', monospace";
+  return "Arial, Helvetica, sans-serif";
+}
+
+function sceneImage(ctx, d, el, x, y, w, h, radius) {
+  const images = d.uploadedImages || [];
+  const img = images[el.image_index] || images[0];
+  if (!img || !img.complete || !img.naturalWidth) return false;
+  ctx.save();
+  if (el.shadow) {
+    ctx.shadowColor = "rgba(20,15,25,.24)";
+    ctx.shadowBlur = Math.max(12, Math.min(w, h) * .055);
+    ctx.shadowOffsetY = Math.max(5, Math.min(w, h) * .018);
+  }
+  roundRect(ctx, x, y, w, h, radius, el.color || "#ffffff");
+  ctx.shadowColor = "transparent";
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const sw = img.naturalWidth * scale;
+  const sh = img.naturalHeight * scale;
+  ctx.drawImage(img, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh);
+  if (el.stroke) {
+    ctx.strokeStyle = el.stroke;
+    ctx.lineWidth = Math.max(1, Math.min(w, h) * (el.stroke_width || .002));
+    ctx.strokeRect(x, y, w, h);
+  }
+  ctx.restore();
+  return true;
+}
+
+function drawSceneElement(ctx, d, el, w, h) {
+  const x = el.x * w, y = el.y * h, ew = el.w * w, eh = el.h * h;
+  const side = Math.min(w, h);
+  const radius = Math.min(side * (el.radius || .018), ew / 2, eh / 2);
+  ctx.save();
+  ctx.globalAlpha = el.opacity == null ? 1 : el.opacity;
+
+  if (el.type === "photo") {
+    sceneImage(ctx, d, el, x, y, ew, eh, radius);
+    ctx.restore();
+    return;
+  }
+
+  if (el.type === "shape" || el.type === "line") {
+    const shape = el.type === "line" ? "line" : el.shape;
+    ctx.fillStyle = el.color || d.palette.accent;
+    ctx.strokeStyle = el.stroke || el.color || d.palette.accent;
+    ctx.lineWidth = Math.max(1, side * (el.stroke_width || .002));
+    if (shape === "line" || shape === "frame") {
+      if (shape === "frame") {
+        ctx.strokeRect(x, y, ew, eh);
+      } else {
+        ctx.beginPath(); ctx.moveTo(x, y + eh / 2); ctx.lineTo(x + ew, y + eh / 2); ctx.stroke();
+      }
+    } else if (shape === "circle" || shape === "ellipse") {
+      ctx.beginPath(); ctx.ellipse(x + ew / 2, y + eh / 2, ew / 2, eh / 2, 0, 0, Math.PI * 2);
+      if (el.stroke) ctx.stroke(); else ctx.fill();
+    } else if (shape === "diamond") {
+      ctx.beginPath(); ctx.moveTo(x + ew / 2, y); ctx.lineTo(x + ew, y + eh / 2); ctx.lineTo(x + ew / 2, y + eh); ctx.lineTo(x, y + eh / 2); ctx.closePath();
+      if (el.stroke) ctx.stroke(); else ctx.fill();
+    } else if (shape === "arch") {
+      ctx.beginPath(); ctx.moveTo(x, y + eh); ctx.lineTo(x, y + ew / 2); ctx.arc(x + ew / 2, y + ew / 2, ew / 2, Math.PI, 0); ctx.lineTo(x + ew, y + eh); ctx.closePath();
+      if (el.stroke) ctx.stroke(); else ctx.fill();
+    } else if (shape === "pill" || shape === "rounded") {
+      roundRect(ctx, x, y, ew, eh, shape === "pill" ? eh / 2 : radius, el.color || d.palette.accent);
+      if (el.stroke) { ctx.strokeStyle = el.stroke; ctx.stroke(); }
+    } else {
+      ctx.fillRect(x, y, ew, eh);
+      if (el.stroke) ctx.strokeRect(x, y, ew, eh);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (el.type === "text") {
+    const key = el.content_key || "";
+    let text = key ? (d.content?.[key] || "") : (el.text || "");
+    if (!text) { ctx.restore(); return; }
+    if (el.text_transform === "uppercase") text = text.toLocaleUpperCase();
+    const fontSize = Math.max(10, side * (el.font_size || .03));
+    const weight = el.font_weight || "600";
+    const family = sceneFont(el.font_family);
+    ctx.font = `${weight} ${fontSize}px ${family}`;
+    ctx.fillStyle = el.color || d.palette.text;
+    ctx.textAlign = el.align || "left";
+    ctx.textBaseline = el.vertical_align === "middle" ? "middle" : el.vertical_align === "bottom" ? "bottom" : "top";
+    const padding = Math.max(0, side * .004);
+    const maxWidth = Math.max(8, ew - padding * 2);
+    const lines = wrapLines(ctx, text, maxWidth, el.max_lines || 3);
+    const lineHeight = fontSize * 1.18;
+    let startY = y + padding;
+    if (el.vertical_align === "middle") startY = y + (eh - lines.length * lineHeight) / 2;
+    if (el.vertical_align === "bottom") startY = y + eh - lines.length * lineHeight - padding;
+    const drawX = el.align === "center" ? x + ew / 2 : el.align === "right" ? x + ew - padding : x + padding;
+    lines.forEach((lineText, index) => ctx.fillText(lineText, drawX, startY + index * lineHeight, maxWidth));
+  }
+  ctx.restore();
+}
+
+function drawSceneComposition(ctx, w, h, d) {
+  const p = d.palette || {};
+  const gradient = ctx.createLinearGradient(0, 0, w, h);
+  gradient.addColorStop(0, p.bg || "#f4efe6");
+  gradient.addColorStop(1, p.surface || "#ffffff");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, w, h);
+  // Soft ambient colour glow for depth without competing with the content.
+  const glow = ctx.createRadialGradient(w * .82, h * .18, 0, w * .82, h * .18, Math.max(w, h) * .72);
+  glow.addColorStop(0, (p.accent || "#7048f5") + "24");
+  glow.addColorStop(1, (p.bg || "#f4efe6") + "00");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+  for (const element of (d.scene || [])) drawSceneElement(ctx, d, element, w, h);
+}
+
 function renderDesign(d) {
   const { w, h } = getDimensions(d.ratio, d.quality);
   const canvas = document.createElement("canvas");
@@ -821,7 +942,9 @@ function renderDesign(d) {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
 
-  switch (d.family) {
+  if (Array.isArray(d.scene) && d.scene.length >= 3) {
+    drawSceneComposition(ctx, w, h, d);
+  } else switch (d.family) {
     case "church":
       drawChurchProgramLayout(ctx, w, h, d);
       break;
@@ -852,7 +975,7 @@ function renderDesign(d) {
   }
 
   // For other design families, place the user's first uploaded image as a framed visual.
-  if (!["flyer", "story", "church"].includes(d.family) && d.uploadedImages && d.uploadedImages.length) {
+  if ((!Array.isArray(d.scene) || d.scene.length < 3) && !["flyer", "story", "church"].includes(d.family) && d.uploadedImages && d.uploadedImages.length) {
     const photoW = w * (h > w ? .42 : .34);
     const photoH = h * (h > w ? .20 : .48);
     drawUploadedPhoto(ctx, d, w - photoW - w*.055, h*.12, photoW, photoH, Math.min(w,h)*.025);

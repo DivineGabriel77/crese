@@ -1546,8 +1546,21 @@ window.creseGenerateDesign = async function creseGenerateDesign(event) {
 };
 
 const generateButton = $("generateBtn");
-if (generateButton) generateButton.type = "button";
-else console.error("Crese: #generateBtn was not found. Check index.html.");
+if (generateButton) {
+  generateButton.type = "button";
+  // Explicitly connect the visible button to the design engine.
+  // The previous build exposed the function but did not bind the click event.
+  generateButton.addEventListener("click", window.creseGenerateDesign);
+  generateButton.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      window.creseGenerateDesign(event);
+    }
+  });
+  console.log("Crese: Generate my design button connected.");
+} else {
+  console.error("Crese: #generateBtn was not found. Check index.html.");
+}
 
 // Voice input: browser speech recognition. Requires HTTPS and microphone permission.
 (() => {

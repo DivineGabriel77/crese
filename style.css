@@ -1,4 +1,3 @@
-
 :root {
   --purple: #7048f5;
   --purple-dark: #5935df;
@@ -627,3 +626,51 @@ button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visi
 .image-source-credits div{margin:4px 0}
 .image-source-credits a{color:#6042d8;text-decoration:underline}
 .image-source-credits small{display:block;margin-top:9px;color:#756f82}
+
+
+/* Responsive typography and compact creative brief */
+.hero { padding-left: clamp(20px, 8vw, 120px); padding-right: clamp(20px, 8vw, 120px); }
+.hero h1 { font-size: clamp(32px, 5.4vw, 67px); line-height: 1.08; letter-spacing: clamp(-2.8px, -0.22vw, -1px); max-width: 760px; overflow-wrap: anywhere; }
+.hero p { max-width: min(440px, 100%); font-size: clamp(12px, 1.1vw, 14px); }
+.hero-decoration { max-width: 38vw; }
+.create-section { width: min(100%, 900px); }
+.create-section h2, .features-section h2, .projects-section h2 { font-size: clamp(23px, 3.2vw, 30px); line-height: 1.2; overflow-wrap: anywhere; }
+.section-subtitle { max-width: 660px; }
+.generator-card { min-width: 0; }
+.generator-card textarea { min-height: 112px; resize: vertical; line-height: 1.55; overflow-wrap: anywhere; }
+.prompt-footer { align-items: flex-start; flex-wrap: wrap; line-height: 1.45; }
+.prompt-footer span:first-child { flex: 1 1 220px; }
+
+@media (max-width: 750px) {
+  .hero { min-height: 350px; padding: 58px 24px 52px; }
+  .hero h1 { font-size: clamp(34px, 8vw, 47px); letter-spacing: -1.8px; max-width: 620px; }
+  .hero-decoration { right: -190px; opacity: .12; }
+  .create-section { width: 100%; padding-left: 18px; padding-right: 18px; }
+  .generator-card { padding: clamp(15px, 4vw, 22px); }
+  .generator-top { gap: 10px; margin-bottom: 20px; }
+}
+@media (max-width: 480px) {
+  .topbar { padding: 0 14px; }
+  .brand { font-size: 22px; }
+  nav { gap: 8px; }
+  .nav-button { font-size: 11px; }
+  .hero { min-height: 320px; padding: 48px 19px 42px; }
+  .hero h1 { font-size: clamp(30px, 8.4vw, 39px); line-height: 1.12; letter-spacing: -1.3px; }
+  .hero-break { display: none; }
+  .hero h1 span { display: block; }
+  .hero p { max-width: 310px; line-height: 1.6; }
+  .hero-tag, .section-kicker { font-size: 9px; letter-spacing: 1px; }
+  .create-section { padding-top: 38px; }
+  .create-section h2 { font-size: clamp(22px, 6vw, 27px); }
+  .generator-card textarea { font-size: 13px; min-height: 105px; }
+  .prompt-footer { font-size: 10px; }
+  .image-upload-trigger { flex-wrap: wrap; }
+  .upload-copy { flex-basis: calc(100% - 65px); }
+  .upload-browse { margin-left: 51px; }
+}
+@media (max-width: 360px) {
+  .user-avatar { display: none; }
+  .hero h1 { font-size: 29px; }
+  .voice-row { align-items: flex-start; flex-direction: column; }
+  .generator-heading small { font-size: 9px; }
+}

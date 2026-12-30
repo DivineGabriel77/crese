@@ -174,56 +174,61 @@ function detectDesignType(type, prompt) {
 }
 
 function extractContent(prompt, type) {
-  const clean = prompt
-    .replace(/^(please\s+)?(make|create|design|generate)\s+(me\s+)?/i, "")
-    .trim();
+  // A brief describes the artwork. Only explicitly supplied content fields become printed text.
+  const raw = String(prompt || '').replace(/\r/g, '').trim();
+  const field = (patterns) => {
+    for (const pattern of patterns) {
+      const match = raw.match(pattern);
+      if (match && match[1]) return match[1].trim().replace(/^['“"]|['”"]$/g, '').trim();
+    }
+    return '';
+  };
 
-  const quoted = clean.match(/["“]([^"”]+)["”]/);
-  let headline = quoted ? quoted[1] : "";
+  const headline = field([
+    /(?:program(?:me)?\s+title|event\s+title|main\s+title|headline|title)\s*[:=\-]\s*([^\n;|]+)/i,
+    /(?:program(?:me)?\s+title|event\s+title|main\s+title|headline|title)\s+is\s+([^\n;|]+)/i
+  ]);
+  const address = field([
+    /(?:address|venue\s+address|location\s+address)\s*[:=\-]\s*(.+?)(?=,\s*(?:put|add|program(?:me)?\s+title|event\s+title|message|theme|date|time)\b|[\n;|]|$)/i,
+    /(?:held\s+at|taking\s+place\s+at|venue|location)\s*[:=]\s*([^\n;|]+)/i
+  ]);
+  const venue = field([/(?:venue|church\s+name)\s*[:=\-]\s*([^\n;|]+)/i]);
+  const message = field([
+    /(?:message|description|tagline|slogan|theme|about)\s*[:=\-]\s*(.+?)(?=,\s*(?:program(?:me)?\s+title|event\s+title|address|date|time|contact)\b|[\n;|]|$)/i,
+    /((?:it[’']?s going to be|it is going to be|this will be)\s+[^,;|]+)/i,
+    /(?:say|include\s+the\s+words|write)\s+["“]([^"”]+)["”]/i
+  ]);
+  const date = field([/(?:program(?:me)?\s+date|event\s+date|date)\s*[:=\-]\s*([^\n;|]+)/i]);
+  const time = field([/(?:program(?:me)?\s+time|event\s+time|time)\s*[:=\-]\s*([^\n;|]+)/i]);
+  const contact = field([/(?:contact|phone|telephone|call)\s*[:=\-]?\s*([^\n;|]+)/i]);
 
-  const lines = clean.split(/\n+/).map(x => x.trim()).filter(Boolean);
-  if (!headline && lines.length > 1) headline = lines[0];
-
-  if (!headline) {
-    let words = clean
-      .replace(/[.!?]/g, "")
-      .split(/\s+/)
-      .filter(Boolean);
-
-    const ignored = new Set([
-      "a", "an", "the", "for", "with", "and", "that", "this",
-      "professional", "beautiful", "modern", "design", "poster",
-      "flyer", "graphic", "create", "make", "featuring", "using",
-      "please", "designing", "colourful", "colorful"
-    ]);
-
-    words = words.filter(word => !ignored.has(word.toLowerCase()));
-    headline = words.slice(0, 7).join(" ");
+  const inferredFamily = detectDesignType(type, raw);
+  const familyLabels = {
+    church: 'CHURCH PROGRAMME', flyer: 'SPECIAL EVENT', story: 'SOCIAL STORY',
+    thumbnail: 'FEATURED VIDEO', business: 'BUSINESS CARD', logo: 'BRAND IDENTITY',
+    cover: 'SPECIAL INVITATION', product: 'FEATURED PRODUCT', banner: 'FEATURED', poster: 'EVENT'
+  };
+  let cleanHeadline = headline;
+  if (!cleanHeadline) {
+    const quoted = raw.match(/["“]([^"”]{3,90})["”]/);
+    cleanHeadline = quoted ? quoted[1] : (familyLabels[inferredFamily] || 'YOUR DESIGN');
   }
 
-  const typeLabel = String(type || "Graphic Design")
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, c => c.toUpperCase());
+  // Never use the full creative brief as a text block on the artwork.
+  const cleanMessage = message;
 
-  const descriptionMatch = clean.match(
-    /(?:subtitle|tagline|description|message|slogan)\s*[:=]\s*["“]?(.+?)["”]?\s*$/i
-  );
-
-  const forMatch = clean.match(/\bfor\s+(.+?)(?:[.!?]|$)/i);
-
-  let subtitle = descriptionMatch
-    ? descriptionMatch[1]
-    : (forMatch ? `Created for ${forMatch[1].trim()}` : "");
-
-  const dateMatch = clean.match(/\b(?:date|on)\s*[:=]?\s*(\d{1,2}[\s/-]+\w+[\s/-]*\d{0,4})/i);
-  const contactMatch = clean.match(/(?:call|contact|phone|tel)\s*[:=]?\s*([\d+()\-\s]{7,})/i);
-
+  const typeLabel = String(inferredFamily || type || 'Graphic Design')
+    .replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   return {
-    headline: (headline || typeLabel).toUpperCase().slice(0, 100),
-    subtitle: String(subtitle || "MAKE YOUR NEXT MOMENT COUNT.").slice(0, 140),
+    headline: cleanHeadline.toUpperCase().slice(0, 100),
+    subtitle: String(cleanMessage || '').slice(0, 160),
+    message: String(cleanMessage || '').slice(0, 160),
+    address: address.slice(0, 140),
+    venue: venue.slice(0, 100),
     category: typeLabel.toUpperCase(),
-    date: dateMatch ? dateMatch[1] : "",
-    contact: contactMatch ? contactMatch[1].trim() : ""
+    date: date.slice(0, 60),
+    time: time.slice(0, 50),
+    contact: contact.slice(0, 80)
   };
 }
 
@@ -713,32 +718,45 @@ function drawStoryLayout(ctx,w,h,d) {
 }
 
 function drawChurchProgramLayout(ctx,w,h,d) {
-  const p=d.palette,m=Math.min(w,h)*.065,accent=p.accent||"#9b7846";
+  const p=d.palette,m=Math.min(w,h)*.055,accent=p.accent||"#9b7846";
   drawDecorativeCream(ctx,w,h,accent,"#f8f2e7");
-  ctx.save();ctx.strokeStyle=accent;ctx.lineWidth=Math.max(3,Math.min(w,h)*.005);
-  ctx.strokeRect(m,m,w-2*m,h-2*m);ctx.strokeRect(m*1.28,m*1.28,w-m*2.56,h-m*2.56);ctx.restore();
+  ctx.save();ctx.strokeStyle=accent;ctx.lineWidth=Math.max(3,Math.min(w,h)*.004);
+  ctx.strokeRect(m,m,w-2*m,h-2*m);ctx.strokeRect(m*1.22,m*1.22,w-m*2.44,h-m*2.44);ctx.restore();
   const title=d.headline||"WORSHIP & PRAISE";
+  const photos=d.uploadedImages||[];
   ctx.textAlign="center";ctx.fillStyle="#34251e";ctx.textBaseline="top";
-  drawTopLabel(ctx,"WELCOME • WORSHIP • THE WORD",w/2,m*1.9,{...p,accent},Math.min(w,h)*.020);
-  const photoCount=(d.uploadedImages||[]).length;
-  if(photoCount){
-    const heroW=w*.34, heroH=h*.25;
-    drawUploadedPhoto(ctx,d,(w-heroW)/2,h*.12,heroW,heroH,Math.min(w,h)*.025,0);
+  drawTopLabel(ctx,d.content.venue ? d.content.venue.toUpperCase() : "A SPECIAL CHURCH GATHERING",w/2,m*1.8,{...p,accent},Math.min(w,h)*.019);
+
+  // Arrange supplied pastor/church photographs as intentional editorial portraits.
+  if(photos.length>=2){
+    const gap=w*.025, pw=w*.255, ph=h*.235, total=pw*2+gap, left=(w-total)/2;
+    drawUploadedPhoto(ctx,d,left,h*.105,pw,ph,Math.min(w,h)*.022,0);
+    drawUploadedPhoto(ctx,d,left+pw+gap,h*.105,pw,ph,Math.min(w,h)*.022,1);
+  } else if(photos.length===1){
+    const pw=w*.34,ph=h*.235;
+    drawUploadedPhoto(ctx,d,(w-pw)/2,h*.105,pw,ph,Math.min(w,h)*.024,0);
   } else {
-    // Fine ornamental medallion instead of a random abstract illustration.
     ctx.strokeStyle=accent;ctx.lineWidth=Math.max(3,Math.min(w,h)*.006);
-    ctx.beginPath();ctx.arc(w/2,h*.25,Math.min(w,h)*.105,0,Math.PI*2);ctx.stroke();
-    ctx.beginPath();ctx.arc(w/2,h*.25,Math.min(w,h)*.085,0,Math.PI*2);ctx.stroke();
-    ctx.font=`700 ${Math.min(w,h)*.075}px Georgia`;ctx.fillStyle=accent;ctx.textBaseline="middle";ctx.fillText("✦",w/2,h*.25);
+    ctx.beginPath();ctx.arc(w/2,h*.22,Math.min(w,h)*.095,0,Math.PI*2);ctx.stroke();
+    ctx.beginPath();ctx.arc(w/2,h*.22,Math.min(w,h)*.076,0,Math.PI*2);ctx.stroke();
+    ctx.font=`700 ${Math.min(w,h)*.065}px Georgia`;ctx.fillStyle=accent;ctx.textBaseline="middle";ctx.fillText("✦",w/2,h*.22);
   }
-  const titleY=photoCount?h*.42:h*.39;
-  const titleSize=fitText(ctx,title,w-m*3,Math.min(w,h)*.092,Math.min(w,h)*.045);
+
+  const titleY=photos.length>=2?h*.37:(photos.length?h*.37:h*.36);
+  const titleSize=fitText(ctx,title,w-m*3,Math.min(w,h)*.092,Math.min(w,h)*.043);
   ctx.font=`700 ${titleSize}px Georgia, 'Times New Roman', serif`;ctx.fillStyle="#34251e";ctx.textBaseline="top";
   wrapLines(ctx,title,w-m*3,3).forEach((t,i)=>ctx.fillText(t,w/2,titleY+i*titleSize*1.02));
-  line(ctx,w*.25,h*.62,w*.75,h*.62,accent,Math.max(3,h*.004));
-  drawWrapped(ctx,d.description||"WORSHIP • PRAISE • FELLOWSHIP",w*.18,h*.68,w*.64,Math.min(w,h)*.025,"#5b4b3e",500,3);
-  if(d.content.date) drawWrapped(ctx,d.content.date,w*.18,h*.82,w*.64,Math.min(w,h)*.024,accent,700,1);
-  if(d.content.contact) drawWrapped(ctx,d.content.contact,w*.18,h*.88,w*.64,Math.min(w,h)*.020,"#5b4b3e",500,2);
+  const dividerY=h*.59;
+  line(ctx,w*.22,dividerY,w*.78,dividerY,accent,Math.max(3,h*.0035));
+  if(d.content.message) drawWrapped(ctx,d.content.message,w*.16,h*.635,w*.68,Math.min(w,h)*.024,"#5b4b3e",500,2);
+  if(d.content.date || d.content.time){
+    const when=[d.content.date,d.content.time].filter(Boolean).join("  •  ");
+    drawWrapped(ctx,when,w*.16,h*.735,w*.68,Math.min(w,h)*.022,accent,700,1);
+  }
+  if(d.content.address){
+    drawWrapped(ctx,d.content.address,w*.13,h*.795,w*.74,Math.min(w,h)*.022,"#5b4b3e",600,2);
+  }
+  if(d.content.contact) drawWrapped(ctx,d.content.contact,w*.16,h*.88,w*.68,Math.min(w,h)*.019,"#5b4b3e",600,1);
   ctx.textAlign="left";
 }
 

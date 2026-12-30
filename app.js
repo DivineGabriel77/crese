@@ -1,4 +1,3 @@
-
 /* =========================================================
    CRESE — GRAPHIC DESIGN MAKER
    Gemini interprets briefs; Crese Canvas composes the actual artwork.

@@ -1652,34 +1652,68 @@ $("prompt")?.addEventListener("keydown", event => {
 console.log("Crese Professional Design Maker loaded.");
 
 
-// User-provided images are decoded in the browser and composed into the design.
-$("designImages")?.addEventListener("change", async event => {
-  const files = Array.from(event.target.files || []).filter(file => file.type.startsWith("image/")).slice(0, 6);
-  userUploadedDesignImages = [];
-  uploadedDesignImages = [];
-  fetchedImageCredits = [];
-  const preview = $("imagePreviewList");
-  if (preview) preview.innerHTML = "";
-  for (const file of files) {
-    const url = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-    const img = new Image();
-    img.src = url;
-    await new Promise(resolve => { img.onload = resolve; img.onerror = resolve; });
-    if (img.complete && img.naturalWidth) {
-      userUploadedDesignImages.push(img);
-      uploadedDesignImages.push(img);
+// Selected images appear immediately in the upload area and are then decoded for composition.
+const designImageInput = $("designImages");
+if (designImageInput) {
+  designImageInput.addEventListener("change", async event => {
+    const files = Array.from(event.target.files || []).filter(file => file.type.startsWith("image/")).slice(0, 6);
+    userUploadedDesignImages = [];
+    uploadedDesignImages = [];
+    fetchedImageCredits = [];
+    const preview = $("imagePreviewList");
+    if (preview) preview.innerHTML = "";
+
+    for (const file of files) {
+      const url = URL.createObjectURL(file);
+      const item = document.createElement("div");
+      item.className = "image-preview-item";
+      item.title = file.name;
+
+      const thumb = document.createElement("img");
+      thumb.src = url;
+      thumb.alt = file.name;
+      thumb.loading = "eager";
+
+      const details = document.createElement("span");
+      details.className = "image-preview-name";
+      details.textContent = file.name;
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "image-preview-remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", `Remove ${file.name}`);
+      remove.addEventListener("click", () => {
+        const image = item._creseImage;
+        userUploadedDesignImages = userUploadedDesignImages.filter(entry => entry !== image);
+        uploadedDesignImages = uploadedDesignImages.filter(entry => entry !== image);
+        item.remove();
+        URL.revokeObjectURL(url);
+        notify(`${userUploadedDesignImages.length} image${userUploadedDesignImages.length === 1 ? "" : "s"} attached.`);
+      });
+
+      item.append(thumb, details, remove);
+      if (preview) preview.appendChild(item);
+
+      const img = new Image();
+      item._creseImage = img;
+      img.src = url;
+      try {
+        if (typeof img.decode === "function") await img.decode();
+        else await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+        if (img.naturalWidth > 0 && img.naturalHeight > 0 && item.isConnected) {
+          userUploadedDesignImages.push(img);
+          uploadedDesignImages.push(img);
+          item.classList.add("is-ready");
+        }
+      } catch (error) {
+        item.classList.add("is-error");
+        details.textContent = `${file.name} — unable to read`;
+        console.error("Crese could not read selected image:", file.name, error);
+      }
     }
-    if (preview) {
-      const item = document.createElement("div"); item.className = "image-preview-item";
-      const thumb = document.createElement("img"); thumb.src = url; thumb.alt = file.name;
-      const name = document.createElement("span"); name.textContent = file.name;
-      item.append(thumb, name); preview.appendChild(item);
-    }
-  }
-  notify(`${userUploadedDesignImages.length} uploaded image${userUploadedDesignImages.length===1?"":"s"} ready. Crese can also search Openverse automatically.`);
-});
+    notify(`${userUploadedDesignImages.length} image${userUploadedDesignImages.length === 1 ? "" : "s"} attached and ready for your design.`);
+    // Allow selecting the same file again after removing or replacing it.
+    event.target.value = "";
+  });
+}

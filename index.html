@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=crese-layout-3">
+  <link rel="stylesheet" href="style.css?v=crese-layout-fix-20261230">
 
   <style>
     /* CRESE PREMIUM SPLASH SCREEN */
@@ -145,346 +145,9 @@
         transition: none !important;
       }
     }
-
-    /* CRESE HTML LAYOUT GUARD */
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    html {
-      scroll-behavior: smooth;
-    }
-
-    body {
-      margin: 0;
-      min-width: 320px;
-      overflow-x: hidden;
-    }
-
-    .topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 22px;
-      width: 100%;
-      min-height: 68px;
-      height: auto;
-      padding: 12px max(20px, calc((100vw - 1120px) / 2));
-    }
-
-    .topbar .brand {
-      flex: 0 0 auto;
-      white-space: nowrap;
-    }
-
-    .topbar nav {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: clamp(12px, 2vw, 28px);
-      margin-left: auto;
-      min-width: 0;
-    }
-
-    .topbar nav a,
-    .topbar nav button {
-      white-space: nowrap;
-    }
-
-    .hero {
-      position: relative;
-      display: flex;
-      align-items: center;
-      min-height: 410px;
-      padding: clamp(52px, 7vw, 86px) max(22px, calc((100vw - 1120px) / 2));
-      overflow: hidden;
-      isolation: isolate;
-    }
-
-    .hero-copy {
-      position: relative;
-      z-index: 2;
-      width: min(100%, 650px);
-    }
-
-    .hero h1 {
-      max-width: 680px;
-      font-size: clamp(38px, 5.1vw, 66px);
-      line-height: 1.08;
-      letter-spacing: -.045em;
-      overflow-wrap: anywhere;
-      text-wrap: balance;
-    }
-
-    .hero h1 span {
-      display: inline;
-    }
-
-    .hero p {
-      max-width: 490px;
-      line-height: 1.8;
-    }
-
-    .hero-decoration {
-      position: absolute;
-      z-index: 1;
-      right: max(22px, calc((100vw - 1120px) / 2));
-      top: 50%;
-      transform: translateY(-50%);
-      width: min(34vw, 340px);
-      height: 300px;
-      pointer-events: none;
-    }
-
-    main {
-      width: 100%;
-    }
-
-    .create-section,
-    .result-section,
-    .features-section,
-    .projects-section {
-      width: min(100% - 44px, 1120px);
-      margin-inline: auto;
-    }
-
-    .create-section {
-      padding: clamp(48px, 6vw, 76px) 0 34px;
-    }
-
-    .create-section > .section-kicker,
-    .create-section > h2,
-    .create-section > .section-subtitle {
-      max-width: 760px;
-    }
-
-    .generator-card {
-      width: min(100%, 820px);
-      margin: 26px auto 0;
-    }
-
-    .generator-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .generator-heading {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .generator-card textarea,
-    .generator-card select,
-    .correction-box textarea {
-      display: block;
-      width: 100%;
-      max-width: 100%;
-    }
-
-    .voice-row,
-    .prompt-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .image-upload-trigger {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      width: 100%;
-    }
-
-    .upload-copy {
-      min-width: 0;
-    }
-
-    .settings-row {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .setting {
-      min-width: 0;
-    }
-
-    .setting select {
-      width: 100%;
-    }
-
-    .generate-button {
-      width: 100%;
-    }
-
-    .result-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-
-    .result-card {
-      width: 100%;
-    }
-
-    .image-container {
-      width: 100%;
-      overflow: hidden;
-    }
-
-    .image-container img {
-      display: block;
-      max-width: 100%;
-      height: auto;
-      margin-inline: auto;
-      object-fit: contain;
-    }
-
-    .result-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .feature-grid {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    .projects-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      width: 100%;
-      padding: 22px max(20px, calc((100vw - 1120px) / 2));
-    }
-
-    @media (max-width: 900px) {
-      .hero-decoration {
-        right: -90px;
-        opacity: .12;
-      }
-
-      .hero-copy {
-        width: min(100%, 720px);
-      }
-
-      .feature-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 640px) {
-      .topbar {
-        min-height: 62px;
-        padding: 10px 18px;
-        gap: 10px;
-      }
-
-      .topbar nav {
-        gap: 10px;
-      }
-
-      .topbar nav a {
-        display: none;
-      }
-
-      .user-avatar {
-        flex: 0 0 32px;
-      }
-
-      .hero {
-        min-height: auto;
-        padding: 52px 20px 56px;
-      }
-
-      .hero-copy {
-        width: 100%;
-      }
-
-      .hero h1 {
-        font-size: clamp(36px, 9vw, 48px);
-        line-height: 1.1;
-      }
-
-      .hero-decoration {
-        right: -190px;
-        opacity: .06;
-      }
-
-      .create-section,
-      .result-section,
-      .features-section,
-      .projects-section {
-        width: calc(100% - 36px);
-      }
-
-      .generator-card {
-        padding: 20px 16px;
-      }
-
-      .private-label {
-        display: none;
-      }
-
-      .settings-row {
-        grid-template-columns: 1fr;
-      }
-
-      .feature-grid,
-      .projects-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-
-      footer {
-        padding: 22px 18px;
-      }
-    }
-
-    @media (max-width: 380px) {
-      .feature-grid,
-      .projects-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .hero-tag {
-        font-size: 8px;
-        letter-spacing: .7px;
-      }
-
-      .generator-heading small {
-        font-size: 9px;
-      }
-
-      .image-upload-trigger {
-        align-items: flex-start;
-        flex-wrap: wrap;
-      }
-
-      .upload-browse {
-        margin-left: 0;
-      }
-    }
   </style>
 </head>
+
 <body>
 
   <!-- CRESE SPLASH SCREEN -->
@@ -492,7 +155,6 @@
     <div class="splash-content">
       <div class="splash-logo">C</div>
       <div class="splash-brand">crese</div>
-
       <div class="splash-tagline">
         Your ideas, beautifully designed.
       </div>
@@ -515,47 +177,38 @@
       <span class="brand-icon">C</span> crese
     </a>
 
-    <nav aria-label="Main navigation">
+    <nav>
       <a href="#create">Create</a>
       <a href="#features">Features</a>
-
       <button id="projectsBtn" class="nav-button">
         My creations
       </button>
     </nav>
 
-    <div class="user-avatar" aria-label="Guest profile">G</div>
+    <div class="user-avatar">G</div>
   </header>
 
   <main>
 
-    <!-- HERO SECTION -->
     <section class="hero">
-
-      <div class="hero-copy">
-
-        <div class="hero-tag">
-          <span></span> YOUR GRAPHIC DESIGN WORKSPACE
-        </div>
-
-        <h1>
-          Create beautiful graphics.
-          <span>Make your ideas visible.</span>
-        </h1>
-
-        <p>
-          Create flyers, social posts, invitations, menus and more.
-          Describe your idea, add images and refine your design.
-        </p>
-
-        <a href="#create" class="hero-link">
-          Start creating <span>↓</span>
-        </a>
-
+      <div class="hero-tag">
+        <span></span> YOUR GRAPHIC DESIGN WORKSPACE
       </div>
 
-      <div class="hero-decoration" aria-hidden="true">
+      <h1>
+        Create beautiful graphics.<br class="hero-break">
+        <span>Make your ideas visible.</span>
+      </h1>
 
+      <p>
+        Flyers, posters, invitations and more — made from your ideas.
+      </p>
+
+      <a href="#create" class="hero-link">
+        Start creating <span>↓</span>
+      </a>
+
+      <div class="hero-decoration">
         <div class="floating-card fc-one">
           ✳<br><b>MAKE<br>IT BOLD.</b>
         </div>
@@ -566,132 +219,64 @@
         </div>
 
         <div class="floating-circle"></div>
-
       </div>
-
     </section>
 
-    <!-- DESIGN CREATOR -->
     <section class="create-section" id="create">
-
-      <div class="section-kicker">
-        THE CRESE GRAPHIC DESIGN MAKER
-      </div>
-
+      <div class="section-kicker">THE CRESE GRAPHIC DESIGN MAKER</div>
       <h2>What graphic do you want to create?</h2>
-
       <p class="section-subtitle">
-        Describe what you want, add the exact wording and upload any photos or logos.
+        Tell Crese what you need. Add your wording and images.
       </p>
 
       <div class="generator-card">
-
         <div class="generator-top">
-
           <div class="generator-heading">
             <span class="sparkle">✦</span>
-
             <div>
               <strong>Your creative brief</strong>
               <small>Your idea, your images, your design.</small>
             </div>
           </div>
 
-          <span class="private-label">
-            YOUR IDEA, YOUR DESIGN
-          </span>
-
+          <span class="private-label">YOUR IDEA, YOUR DESIGN</span>
         </div>
 
-        <label for="prompt">
-          DESCRIBE YOUR DESIGN
-        </label>
+        <label for="prompt">DESCRIBE YOUR DESIGN</label>
 
         <textarea
           id="prompt"
           rows="5"
           maxlength="2000"
-          placeholder="Describe your design and the words or details to include."
+          placeholder="Describe the look and exact wording. Example: Elegant church flyer in gold and cream. Title: Testimony Sunday. Address: No. 2, Hans Street."
         ></textarea>
 
         <div class="voice-row">
-
-          <button
-            type="button"
-            class="voice-button"
-            id="voiceBtn"
-            aria-label="Speak your design idea"
-          >
-            <span class="voice-icon">🎙</span>
-            <span id="voiceButtonText">Speak your idea</span>
+          <button type="button" class="voice-button" id="voiceBtn" aria-label="Speak your design idea">
+            <span class="voice-icon">🎙</span> <span id="voiceButtonText">Speak your idea</span>
           </button>
-
-          <span
-            id="voiceStatus"
-            class="voice-status"
-            aria-live="polite"
-          >
-            Or type your idea above
-          </span>
-
+          <span id="voiceStatus" class="voice-status" aria-live="polite">Or type your idea above</span>
         </div>
 
         <div class="prompt-footer">
-          <span>
-            Add the title, message, date or address you want shown.
-          </span>
-
+          <span>Include the exact words you want on the design.</span>
           <span id="charCount">0 / 2000</span>
         </div>
 
-        <!-- IMAGE UPLOAD -->
         <div class="image-upload-area">
-
-          <input
-            id="designImages"
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-          >
-
-          <label
-            class="image-upload-trigger"
-            for="designImages"
-          >
-
+          <input id="designImages" type="file" accept="image/*" multiple hidden>
+          <label class="image-upload-trigger" for="designImages">
             <span class="upload-plus">＋</span>
-
-            <span class="upload-copy">
-              <strong>Enter images here</strong>
-              <small>Add photos, logos or reference images</small>
-            </span>
-
-            <span class="upload-browse">
-              Choose images
-            </span>
-
+            <span class="upload-copy"><strong>Enter images here</strong><small>Add photos, logos or reference images</small></span>
+            <span class="upload-browse">Choose images</span>
           </label>
-
-          <div
-            id="imagePreviewList"
-            class="image-preview-list"
-            aria-live="polite"
-          ></div>
-
-          <small class="upload-hint">
-            PNG, JPG or WEBP · Add up to 6 images.
-            If you do not upload photos, Crese searches Openverse for matching images.
-          </small>
-
+          <div id="imagePreviewList" class="image-preview-list" aria-live="polite"></div>
+          <small class="upload-hint">PNG, JPG or WEBP · Add up to 6 images. If you do not upload photos, Crese searches Openverse for matching images.</small>
         </div>
 
-        <!-- DESIGN SETTINGS -->
         <div class="settings-row">
-
           <div class="setting">
             <label for="aspectRatio">DESIGN SIZE</label>
-
             <select id="aspectRatio">
               <option value="landscape">Landscape · 16:9</option>
               <option value="square">Square · 1:1</option>
@@ -701,61 +286,39 @@
 
           <div class="setting">
             <label for="quality">OUTPUT QUALITY</label>
-
             <select id="quality">
               <option value="medium">Standard</option>
               <option value="high">High quality</option>
             </select>
           </div>
-
         </div>
 
         <button class="generate-button" id="generateBtn">
-          <span>✦</span>
-          Generate my design
+          <span>✦</span> Generate my design
           <span class="button-arrow">→</span>
         </button>
 
         <p class="secure-note">
           Crese turns your brief into a graphic design and finds openly licensed images from Openverse.
         </p>
-
       </div>
-
     </section>
-        <!-- DESIGN RESULT -->
-    <section
-      class="result-section hidden"
-      id="resultSection"
-    >
 
+    <section class="result-section hidden" id="resultSection">
       <div class="result-heading">
-
         <div>
           <div class="section-kicker">YOUR CREATION</div>
           <h2>Here is your design.</h2>
         </div>
-
-        <span class="result-status" id="resultStatus">
-          Ready
-        </span>
-
+        <span class="result-status" id="resultStatus">Ready</span>
       </div>
 
       <div class="result-card">
-
         <div class="image-container" id="imageContainer">
-
           <div class="loading-state hidden" id="loadingState">
             <div class="loader"></div>
-
-            <strong id="loadingTitle">
-              Creating your design...
-            </strong>
-
-            <p id="loadingText">
-              Turning your idea into a visual.
-            </p>
+            <strong id="loadingTitle">Creating your design...</strong>
+            <p id="loadingText">Turning your idea into a visual.</p>
           </div>
 
           <img
@@ -763,41 +326,26 @@
             alt="Your generated design"
             class="hidden"
           >
-
         </div>
 
-        <div
-          id="imageSourceCredits"
-          class="image-source-credits hidden"
-          aria-live="polite"
-        ></div>
+        <div id="imageSourceCredits" class="image-source-credits hidden" aria-live="polite"></div>
 
         <div class="result-actions" id="resultActions">
-
           <button class="download-button" id="downloadBtn">
             ↓ Download design
           </button>
-
           <button class="secondary-button" id="newDesignBtn">
             ＋ New design
           </button>
-
         </div>
 
-        <!-- CORRECTIONS -->
         <div class="correction-box" id="correctionBox">
-
           <div class="correction-title">
-
             <span>✦</span>
-
             <div>
               <strong>Want something changed?</strong>
-              <small>
-                Just describe what you would like corrected.
-              </small>
+              <small>Just describe what you would like corrected.</small>
             </div>
-
           </div>
 
           <textarea
@@ -810,124 +358,77 @@
           <button id="correctBtn" class="correct-button">
             Apply my corrections →
           </button>
-
         </div>
-
       </div>
-
     </section>
 
-    <!-- FEATURES -->
     <section class="features-section" id="features">
-
-      <div class="section-kicker">
-        CREATIVE FREEDOM
-      </div>
-
+      <div class="section-kicker">CREATIVE FREEDOM</div>
       <h2>Everything starts with an idea.</h2>
 
       <div class="feature-grid">
-
         <article>
           <span>✦</span>
           <h3>Describe it</h3>
-          <p>
-            Write what you want in everyday language.
-            No complicated design skills required.
-          </p>
+          <p>Write what you want in everyday language. No complicated design skills required.</p>
         </article>
 
         <article>
           <span>⚡</span>
           <h3>Generate it</h3>
-          <p>
-            Compose a visual design directly in your browser
-            with Crese’s design engine.
-          </p>
+          <p>Compose a visual design directly in your browser with Crese’s design engine.</p>
         </article>
 
         <article>
           <span>↻</span>
           <h3>Improve it</h3>
-          <p>
-            Request changes naturally until the result
-            is closer to your vision.
-          </p>
+          <p>Request changes naturally until the result is closer to your vision.</p>
         </article>
 
         <article>
           <span>↓</span>
           <h3>Download it</h3>
-          <p>
-            Save your finished visual and use it
-            wherever you need it.
-          </p>
+          <p>Save your finished visual and use it wherever you need it.</p>
         </article>
-
       </div>
-
     </section>
 
-    <!-- SAVED PROJECTS -->
-    <section
-      class="projects-section hidden"
-      id="projectsSection"
-    >
-
-      <div class="section-kicker">
-        YOUR WORKSPACE
-      </div>
-
+    <section class="projects-section hidden" id="projectsSection">
+      <div class="section-kicker">YOUR WORKSPACE</div>
       <h2>My creations</h2>
-
       <p class="section-subtitle">
-        Your recent designs, saved in this browser and synced
-        to your Crese data service when available.
+        Your recent designs, saved in this browser and synced to your Crese data service when available.
       </p>
-
-      <div
-        id="projectsGrid"
-        class="projects-grid"
-      ></div>
-
+      <div id="projectsGrid" class="projects-grid"></div>
     </section>
 
   </main>
 
-  <!-- FOOTER -->
   <footer>
-
     <a class="brand" href="#">
       <span class="brand-icon">C</span> crese
     </a>
-
     <span>Made for beautiful graphic designs.</span>
-
     <span>© 2026 Crese</span>
-
   </footer>
 
   <div class="toast" id="toast"></div>
 
   <!-- CRESE API CONNECTION -->
   <script>
-    window.CRESE_API_URL = "https://crese.onrender.com";
+    window.CRESE_API_URL = "https://crese.onrender.com"; // Change only if your API has a different public URL.
 
     // Show splash briefly, then reveal the app.
     (function () {
-
       const splash = document.getElementById("creseSplash");
 
       function hideSplash() {
-
         if (!splash) return;
-
         splash.classList.add("splash-hidden");
 
         setTimeout(function () {
           splash.remove();
         }, 700);
-
       }
 
       window.addEventListener("load", function () {
@@ -936,7 +437,6 @@
 
       // Safety fallback if the page takes unusually long to load.
       setTimeout(hideSplash, 5000);
-
     })();
   </script>
 

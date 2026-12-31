@@ -33,7 +33,8 @@ async function apiRequest(path, options = {}) {
 
 async function interpretBrief(prompt) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
+  // Gemini may need longer than a quick UI fetch to build a detailed scene graph.
+  const timeout = setTimeout(() => controller.abort(), 60000);
   try {
     const result = await apiRequest("/api/interpret", {
       method: "POST",
@@ -92,8 +93,43 @@ function readLocalCreations() {
 }
 
 
-const FONT_DISPLAY = 'Arial, Helvetica, sans-serif';
-const FONT_BODY = 'Arial, Helvetica, sans-serif';
+// A deliberate editorial type system: display serif for character, clean sans
+// for supporting information, and a compact display face for punchy labels.
+const FONT_DISPLAY = '"Playfair Display", Georgia, "Times New Roman", serif';
+const FONT_BODY = '"Manrope", "Aptos", Arial, Helvetica, sans-serif';
+const FONT_ACCENT = '"Bebas Neue", Impact, "Arial Narrow", sans-serif';
+
+let creseFontsPromise = null;
+function loadCreseFonts() {
+  if (creseFontsPromise) return creseFontsPromise;
+  creseFontsPromise = (async () => {
+    try {
+      if (!document.querySelector('link[data-crese-fonts]')) {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = "https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700;800;900&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700;800;900&display=swap";
+        link.dataset.creseFonts = "true";
+        document.head.appendChild(link);
+      }
+      if (document.fonts?.load) {
+        await Promise.race([
+          Promise.all([
+            document.fonts.load('700 48px "Playfair Display"'),
+            document.fonts.load('500 24px "Manrope"'),
+            document.fonts.load('700 32px "Bebas Neue"')
+          ]),
+          new Promise(resolve => setTimeout(resolve, 4500))
+        ]);
+      }
+    } catch (error) {
+      console.warn("Crese premium fonts unavailable; using system fallbacks.", error);
+    }
+    return true;
+  })();
+  return creseFontsPromise;
+}
+// Start loading immediately; generation also awaits this with a bounded timeout.
+loadCreseFonts();
 
 const PALETTES = [
   { name:"Obsidian Gold", bg:"#101014", surface:"#202027", accent:"#e8bd68", text:"#fffaf0", muted:"#c6bda9" },
@@ -152,24 +188,25 @@ $("prompt")?.addEventListener("input", () => {
 });
 
 function getDimensions(ratio, quality) {
-  let w = 1600, h = 1000;
+  // Larger native canvases keep typography and photos crisp on modern screens
+  // and when customers print or crop their exported graphics.
+  let w = 2560, h = 1600;
   const r = String(ratio || "").toLowerCase();
 
   if (["portrait", "4:5", "4/5"].includes(r)) {
-    w = 1200; h = 1500;
+    w = 2400; h = 3000;
   } else if (["square", "1:1", "1/1"].includes(r)) {
-    w = 1200; h = 1200;
+    w = 2400; h = 2400;
   } else if (["story", "9:16", "9/16"].includes(r)) {
-    w = 1080; h = 1920;
+    w = 2160; h = 3840;
   } else if (["16:9", "landscape"].includes(r)) {
-    w = 1600; h = 900;
+    w = 2560; h = 1440;
   }
 
   if (String(quality).toLowerCase() === "standard") {
-    w = Math.round(w * 0.75);
-    h = Math.round(h * 0.75);
+    w = Math.round(w * 0.65);
+    h = Math.round(h * 0.65);
   }
-
   return { w, h };
 }
 
@@ -823,10 +860,10 @@ function drawChurchProgramLayout(ctx,w,h,d) {
 }
 
 function sceneFont(family) {
-  if (family === "serif") return "Georgia, 'Times New Roman', serif";
-  if (family === "display") return "'Arial Black', Impact, sans-serif";
-  if (family === "mono") return "'Courier New', monospace";
-  return "'DM Sans', Arial, Helvetica, sans-serif";
+  if (family === "serif") return '"Playfair Display", Georgia, "Times New Roman", serif';
+  if (family === "display") return '"Bebas Neue", Impact, "Arial Narrow", sans-serif';
+  if (family === "mono") return '"IBM Plex Mono", "Courier New", monospace';
+  return '"Manrope", "DM Sans", Arial, Helvetica, sans-serif';
 }
 
 function wrapSceneText(ctx, value, maxWidth, maxLines) {
@@ -899,6 +936,11 @@ function drawSceneElement(ctx, d, el, w, h) {
     ctx.fillStyle = el.color || d.palette.accent;
     ctx.strokeStyle = el.stroke || el.color || d.palette.accent;
     ctx.lineWidth = Math.max(1, side * (el.stroke_width || .002));
+    if (el.shadow) {
+      ctx.shadowColor = "rgba(24,18,28,.16)";
+      ctx.shadowBlur = Math.max(8, side * .018);
+      ctx.shadowOffsetY = Math.max(3, side * .006);
+    }
     if (shape === "line" || shape === "frame") {
       if (shape === "frame") {
         ctx.strokeRect(x, y, ew, eh);
@@ -990,12 +1032,22 @@ function drawSceneComposition(ctx, w, h, d) {
   glow.addColorStop(1, (p.bg || "#f4efe6") + "00");
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, w, h);
-  // A restrained edge vignette adds depth while keeping the centre crisp.
-  const vignette = ctx.createRadialGradient(w * .5, h * .48, Math.min(w, h) * .2, w * .5, h * .48, Math.max(w, h) * .78);
+  // Restrained edge vignette and subtle print-like texture create depth
+  // without the generic grid/stock-template appearance.
+  const vignette = ctx.createRadialGradient(w * .5, h * .46, Math.min(w, h) * .28, w * .5, h * .46, Math.max(w, h) * .82);
   vignette.addColorStop(0, "rgba(0,0,0,0)");
-  vignette.addColorStop(1, "rgba(0,0,0,.075)");
+  vignette.addColorStop(1, "rgba(0,0,0,.065)");
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalAlpha = .035;
+  ctx.strokeStyle = p.text || "#222222";
+  ctx.lineWidth = Math.max(1, Math.min(w, h) * .00045);
+  const step = Math.max(34, Math.round(Math.min(w, h) * .045));
+  for (let x = step; x < w; x += step) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  }
+  ctx.restore();
   for (const element of (d.scene || [])) drawSceneElement(ctx, d, element, w, h);
 }
 
@@ -1280,6 +1332,7 @@ async function generateDesign() {
     }
 
     setLoading(true, "Finishing your graphic design...");
+    await loadCreseFonts();
     currentDesign = makeDesign(prompt, currentType, currentRatio, quality, interpretation);
     currentImage = renderDesign(currentDesign);
     currentDesignId = currentDesign.id;
@@ -1333,6 +1386,7 @@ async function correctDesign() {
 
   try {
     const revisedPlan = await interpretCorrection(correction, currentDesign);
+    await loadCreseFonts();
     currentDesign = applyInterpretation(currentDesign, revisedPlan);
     currentDesign.prompt = `${currentPrompt}\n\nRevision: ${correction}`;
     currentImage = renderDesign(currentDesign);
@@ -1658,7 +1712,8 @@ $("projectsBtn")?.addEventListener("click", showProjects);
 
 $("prompt")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-    generateDesign();
+    event.preventDefault();
+    if (!isWorking) window.creseGenerateDesign();
   }
 });
 
